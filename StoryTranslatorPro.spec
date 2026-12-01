@@ -21,7 +21,7 @@ a = Analysis(
               # Giao diện là Qt (PySide6): không cần Tk; bỏ các mô-đun Qt không dùng cho nhẹ.
               'tkinter', '_tkinter', 'tkinterdnd2',
               'PySide6.QtNetwork', 'PySide6.QtQml', 'PySide6.QtQuick', 'PySide6.QtOpenGL',
-              'PySide6.QtOpenGLWidgets', 'PySide6.QtPdf', 'PySide6.QtSvg', 'PySide6.QtDBus',
+              'PySide6.QtOpenGLWidgets', 'PySide6.QtPdf', 'PySide6.QtDBus',
               'PySide6.QtConcurrent', 'PySide6.QtSql', 'PySide6.QtTest', 'PySide6.QtXml'],
     noarchive=False,
     optimize=0,
@@ -42,6 +42,7 @@ exe = EXE(
     upx_exclude=[],
     runtime_tmpdir=None,
     console=False,
+    icon='assets/app.ico',   # con dấu 译 (tools/make_icon.py)
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

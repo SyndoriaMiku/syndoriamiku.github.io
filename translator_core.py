@@ -60,7 +60,7 @@ LIBRARY_CATALOG = os.path.join(LIBRARY_DIR, "list.json")
 DRAFT_DIR = os.path.join(BASE_DIR, ".drafts")
 
 # Bảng màu dùng chung
-BG, PANEL, FIELD, MUTED, TEXT = "#15130f", "#1e1b17", "#29251f", "#a39887", "#e6dfd2"
+BG, PANEL, FIELD, MUTED, TEXT = "#141414", "#1b1b1c", "#1e1e20", "#8a8a8a", "#ececec"
 
 # Ký tự Hán chưa dịch, ký tự lỗi Unicode � và dòng API lỗi
 TRANSLATION_ERROR_RE = re.compile(r'[㐀-䶿一-鿿�]|\[Lỗi dịch\]')
@@ -310,7 +310,7 @@ def fix_capitalization_after_names(text: str, vi_names: list, name_pattern=None)
         matches = list(pattern.finditer(text))
     name_starts = {match.start() for match in matches}
     candidates = {}
-    horizontal_space = r'[^\S\r\n\v\f\x85  ]'
+    horizontal_space = r'[^\S\r\n\v\f\x85]'
     invisible = r'[​-‍⁠﻿]'
     separator = rf'(?:{horizontal_space}|{invisible})'
     following_pattern = re.compile(separator + r'+(\w+)')

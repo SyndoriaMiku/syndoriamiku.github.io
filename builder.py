@@ -1,4 +1,4 @@
-"""Story Translator (Qt / PySide6): dịch truyện Trung → Việt, Review, Lưu vào thư viện, Scan Names.
+"""Story Translator (Qt / PySide6): dịch truyện Trung → Việt, Review, Lưu vào thư viện, Quét tên.
 
 Qt hiển thị chữ đang gõ bằng bộ gõ IME (EVKey chế độ IME, Pinyin…) ngay
 trong ô, không bật khung preview riêng. Phần xử lý dùng chung: translator_core.py.
@@ -32,12 +32,12 @@ import r2_store
 import translator_core as core
 from library_store import CatalogError, read_catalog
 from editor_core import search_key
-from qt_widgets import (ACCENT, ERROR, HINT, OK_GREEN, STYLE, WARN, FindBar, LineEdit, PlainTextEdit, UiBridge,
-                        ask_yes_no, ask_yes_no_cancel, button, error, info, label, qt_offsets, raw_text,
-                        restore_geometry, save_geometry, selected_text, set_label, warn)
+from qt_widgets import (ACCENT, CN_FONT, ERROR, FAINT, HINT, HOVER, LINE, OK_GREEN, RAISED, SELECT, TEXT2, WARN,
+                        FindBar, GutterEdit, LineEdit, PlainTextEdit, UiBridge, apply_theme, ask_yes_no,
+                        ask_yes_no_cancel, button, error, info, label, mono_css, qt_offsets, raw_text,
+                        restore_geometry, save_geometry, section, selected_text, set_label, warn, with_keycap)
 from translator_core import BG, FIELD, MUTED, PANEL, TEXT, BASE_DIR, LIBRARY_CATALOG, LIBRARY_DIR, STORIES_DIR
 
-CN_FONT = "Microsoft YaHei UI"
 
 
 def hbox(*items, margins=(0, 0, 0, 0), spacing=6):
@@ -64,9 +64,9 @@ class _PairHighlighter(QSyntaxHighlighter):
     def __init__(self, doc):
         super().__init__(doc)
         self.cn, self.vi = QTextCharFormat(), QTextCharFormat()
-        self.cn.setForeground(QColor("#8a7f70"))
+        self.cn.setForeground(QColor(HINT))
         self.cn.setFont(QFont(CN_FONT, 11))
-        self.vi.setForeground(QColor("#f4ede1"))
+        self.vi.setForeground(QColor(TEXT))
 
     def highlightBlock(self, text):
         offset = self.currentBlock().blockNumber() % 3
@@ -96,7 +96,7 @@ class ReviewWindow(QWidget):
         self.load_content()
         app.reviews.append(self)
         if from_draft:
-            self.set_status(f"📝 Đã mở nháp: {len(cn_lines)} đoạn — chưa lưu", WARN)
+            self.set_status(f"Đã mở nháp: {len(cn_lines)} đoạn — chưa lưu", WARN)
         else:
             self.save_draft()
         self.show()
@@ -114,10 +114,10 @@ class ReviewWindow(QWidget):
         self._draft_timer.stop()
         try:
             core.write_draft(self.title, self.slug, self.cn_lines, self.vi_lines)
-            self.set_status(f"📝 Nháp tự lưu lúc {time.strftime('%H:%M:%S')} — .drafts/{self.slug}.json",
-                            "#8a7f70" if self.saved else WARN)
+            self.set_status(f"Nháp tự lưu lúc {time.strftime('%H:%M:%S')} — .drafts/{self.slug}.json",
+                            HINT if self.saved else WARN)
         except Exception as exc:
-            self.set_status(f"⚠ Không lưu được nháp: {exc}", ERROR)
+            self.set_status(f"Không lưu được nháp: {exc}", ERROR)
 
     def _finish_close(self):
         self._draft_timer.stop()
@@ -160,14 +160,14 @@ class ReviewWindow(QWidget):
     def setup_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(10, 10, 10, 6)
-        bar = hbox(button("🔍 Kiểm tra lỗi", self.check_translation_errors),
-                   button("🔄 Dịch lại toàn bộ", self.retranslate_all), "stretch",
-                   button("✎ Thêm Name", self.prompt_add_name, "#6a5683"),
-                   button("📚 Lưu vào thư viện", self.save_to_library, ACCENT),
-                   button("💾 Lưu data.json", self.save_data, "#4f7f58"))
+        bar = hbox(button("Kiểm tra lỗi", self.check_translation_errors, "quiet", ic="alert"),
+                   button("Dịch lại toàn bộ", self.retranslate_all, "quiet", ic="refresh"), "stretch",
+                   button("Thêm Name", self.prompt_add_name, "quiet", ic="pen"),
+                   button("Lưu vào thư viện", self.save_to_library, "primary", ic="book-plus"),
+                   button("Lưu data.json", self.save_data, "quiet", ic="save"))
         root.addLayout(bar)
         root.addWidget(label("Bôi đen chữ rồi chuột phải để thêm Name  ·  Bấm đúp một dòng để sửa câu",
-                             "#8a7f70", 9))
+                             HINT, 9))
         self.text = PlainTextEdit()
         self.text.setReadOnly(True)
         self.text.setStyleSheet(f"QPlainTextEdit {{ background: {PANEL}; font-size: 11pt; padding: 8px; }}")
@@ -176,7 +176,7 @@ class ReviewWindow(QWidget):
         self.text.viewport().installEventFilter(self)
         self._highlighter = _PairHighlighter(self.text.document())
         root.addWidget(self.text, 1)
-        self.status_lbl = label("", "#8a7f70", 9)
+        self.status_lbl = label("", HINT, 9)
         root.addWidget(self.status_lbl)
         QShortcut(QKeySequence("Ctrl+S"), self, self.save_data)
         self.find_bar = FindBar(self.text, self)
@@ -247,7 +247,7 @@ class ReviewWindow(QWidget):
                 sel.cursor = QTextCursor(doc)
                 sel.cursor.setPosition(block.position() + pos(match.start()))
                 sel.cursor.setPosition(block.position() + pos(match.end()), QTextCursor.KeepAnchor)
-                sel.format.setBackground(QColor("#9a3f35"))
+                sel.format.setBackground(QColor("#7a3428"))
                 sel.format.setForeground(QColor("white"))
                 selections.append(sel)
                 if first is None:
@@ -277,7 +277,7 @@ class ReviewWindow(QWidget):
         cn_box.setMaximumHeight(90)
         cn_box.setStyleSheet(f"QPlainTextEdit {{ background: {BG}; color: {MUTED}; font-family: '{CN_FONT}'; font-size: 11pt; }}")
         lay.addWidget(cn_box)
-        lay.addWidget(label("Bản dịch (Ctrl+Enter để lưu, Esc để hủy):", OK_GREEN, bold=True))
+        lay.addWidget(label("Bản dịch · Ctrl+Enter để lưu, Esc để hủy", TEXT2, bold=True))
         vi_box = PlainTextEdit(self.vi_lines[index])
         vi_box.setStyleSheet(f"QPlainTextEdit {{ background: {FIELD}; font-size: 11pt; }}")
         lay.addWidget(vi_box, 1)
@@ -292,7 +292,7 @@ class ReviewWindow(QWidget):
                 self.mark_changed()
             dlg.accept()
 
-        lay.addLayout(hbox("stretch", button("💾 Lưu câu", apply, "#4f7f58"), button("Hủy", dlg.reject)))
+        lay.addLayout(hbox("stretch", button("Lưu câu", apply, "primary", ic="check"), button("Hủy", dlg.reject)))
         QShortcut(QKeySequence("Ctrl+Return"), vi_box, apply, context=Qt.WidgetShortcut)
         dlg.finished.connect(lambda _r: save_geometry(dlg, "builder_edit_line"))
         dlg.exec()
@@ -313,14 +313,13 @@ class ReviewWindow(QWidget):
         lay.addWidget(label("2. Cụm từ VN bị dịch sai (để thay thế trong bài này):"))
         ent_wrong = LineEdit(picked if picked and not is_cn else "")
         lay.addWidget(ent_wrong)
-        lay.addWidget(label("3. Sửa thành (Name đúng):", OK_GREEN, bold=True))
+        lay.addWidget(label("3. Sửa thành (Name đúng)", TEXT, bold=True))
         ent_right = LineEdit()
         lay.addWidget(ent_right)
-        temp_box = QCheckBox("🏷 Name tạm — chỉ dùng cho lượt dịch này, không lưu name.cfg")
-        temp_box.setStyleSheet("color: #e8c27a;")
+        temp_box = QCheckBox("Name tạm — chỉ dùng cho lượt dịch này, không lưu name.cfg")
         lay.addWidget(temp_box)
-        btn_quick = button("🚀 Cập nhật nhanh (Enter)", lambda: apply_name(False), ACCENT)
-        btn_retrans = button("🔄 Dịch Lại Toàn Bộ", lambda: apply_name(True), "#8a5a22")
+        btn_quick = button("Cập nhật nhanh (Enter)", lambda: apply_name(False), "primary")
+        btn_retrans = button("Dịch lại toàn bộ", lambda: apply_name(True), ic="refresh")
         lay.addStretch(1)
         lay.addLayout(hbox("stretch", btn_quick, btn_retrans, "stretch"))
         ent_right.setFocus()
@@ -348,11 +347,11 @@ class ReviewWindow(QWidget):
             wrong_val = unicodedata.normalize("NFC", ent_wrong.text().strip())
             right_val = unicodedata.normalize("NFC", ent_right.text().strip())
             if not right_val:
-                warn(dlg, "Chú ý", "Vui lòng nhập 'Name đúng'!")
+                warn(dlg, "Chú ý", "Vui lòng nhập 'Name đúng'")
                 return
             if retranslate:
                 if not cn_val:
-                    warn(dlg, "Chú ý", "Để dịch lại từ đầu, bắt buộc phải có 'Tiếng Trung gốc'!")
+                    warn(dlg, "Chú ý", "Để dịch lại từ đầu, bắt buộc phải có 'Tiếng Trung gốc'")
                     return
                 if not self.app.add_names([(cn_val, right_val)], temp_box.isChecked(), parent=dlg):
                     return
@@ -361,7 +360,7 @@ class ReviewWindow(QWidget):
                 self.app.start_thread()
                 return
             if not wrong_val and not cn_val:
-                warn(dlg, "Chú ý", "Vui lòng nhập ít nhất 'Tiếng Trung' hoặc 'Từ sai'!")
+                warn(dlg, "Chú ý", "Vui lòng nhập ít nhất 'Tiếng Trung' hoặc 'Từ sai'")
                 return
             set_busy(True)
             vi_names = list(self.app.effective_names().values()) + [right_val]
@@ -398,7 +397,7 @@ class ReviewWindow(QWidget):
                 if updates:
                     self.mark_changed()
                 where = " · name tạm" if temporary else " · đã lưu vào name.cfg"
-                self.set_status(f"✅ {cn_val or wrong_val} → {right_val}: đã sửa {len(updates)} đoạn"
+                self.set_status(f"{cn_val or wrong_val} → {right_val}: đã sửa {len(updates)} đoạn"
                                 + (where if cn_val else ""))
 
             threading.Thread(target=compute, daemon=True).start()
@@ -428,7 +427,8 @@ class ReviewWindow(QWidget):
         self._saved_data_once = True
         self.saved = True
         cleared = self.app.clear_temp_names()
-        self.app.set_status("✅ Đã lưu data.json thành công!" + (f" · đã xoá {cleared} name tạm" if cleared else ""),
+        self.app._keep_status = True
+        self.app.set_status("Đã lưu data.json" + (f" · đã xoá {cleared} name tạm" if cleared else ""),
                             OK_GREEN)
         info(self, "Thành công", f"Đã xuất dữ liệu truyện: {self.slug}")
         self.close_window()
@@ -446,9 +446,10 @@ class ReviewWindow(QWidget):
         self.saved = True
         first, last = chapters[0][0], chapters[-1][0]
         span = first if first == last else f"{first}–{last}"
-        self.set_status(f"📚 Đã lưu {len(chapters)} chương vào library/{slug} ({span}) · {title}")
+        self.set_status(f"Đã lưu {len(chapters)} chương vào library/{slug} ({span}) · {title}")
         cleared = self.app.clear_temp_names()
-        self.app.set_status(f"📚 Đã lưu vào thư viện: {slug} | {title}"
+        self.app._keep_status = True
+        self.app.set_status(f"Đã lưu vào thư viện: {slug} | {title}"
                             + (f" · đã xoá {cleared} name tạm" if cleared else ""), OK_GREEN)
 
 
@@ -476,14 +477,14 @@ def chapter_name_key(name):
 
 
 class LibraryDialog(QDialog):
-    """📚 Lưu vào thư viện: chọn truyện, cách chia chương, chương cần lưu."""
+    """Lưu vào thư viện: chọn truyện, cách chia chương, chương cần lưu."""
 
     def __init__(self, review, catalog):
         super().__init__(review)
         self.review = review
         self.catalog = catalog
         self.result_plan = None
-        self.setWindowTitle("📚 Lưu vào thư viện")
+        self.setWindowTitle("Lưu vào thư viện")
         restore_geometry(self, "builder_library_dialog", 700, 700)
         self.setMinimumSize(560, 560)
         self.options = [f'{item["slug"]} | {item.get("title", "")}' for item in
@@ -505,7 +506,7 @@ class LibraryDialog(QDialog):
         lay.setContentsMargins(16, 12, 16, 12)
         head = dict(color=MUTED, size=9, bold=True)
         # 1. Truyện
-        lay.addWidget(label("1. TRUYỆN", **head))
+        lay.addWidget(label("1  Truyện", **head))
         self.r_new, self.r_exist = QRadioButton("Truyện mới:"), QRadioButton("Truyện có sẵn — tìm:")
         group = QButtonGroup(self)
         group.addButton(self.r_new)
@@ -519,7 +520,7 @@ class LibraryDialog(QDialog):
         self.story_list.setMaximumHeight(130)
         lay.addWidget(self.story_list)
         # 2. Chương
-        lay.addWidget(label("2. CHIA CHƯƠNG", **head))
+        lay.addWidget(label("2  Chia chương", **head))
         self.r_one, self.r_split = QRadioButton("Một chương, tên:"), QRadioButton("Tách theo mẫu:")
         group2 = QButtonGroup(self)
         group2.addButton(self.r_one)
@@ -529,22 +530,22 @@ class LibraryDialog(QDialog):
         self.pattern = QComboBox()
         self.pattern.setEditable(True)
         self.pattern.addItems([rx for _n, rx in self.patterns])
-        self.pattern.setStyleSheet("font-family: Consolas; font-size: 9pt;")
+        self.pattern.setStyleSheet(mono_css(9, TEXT))
         lay.addLayout(hbox(self.r_one, (self.one_title, 1)))
         lay.addLayout(hbox(self.r_split, (self.pattern, 1)))
         lay.addWidget(label(" · ".join(n for n, _ in self.patterns), HINT, 9, wrap=True))
         # 3. Chọn chương
-        lay.addWidget(label("3. CHỌN CHƯƠNG ĐỂ LƯU", **head))
+        lay.addWidget(label("3  Chương để lưu", **head))
         self.range_entry = LineEdit()
         self.range_entry.setFixedWidth(140)
-        lay.addLayout(hbox(self.range_entry, button("Chọn khoảng", self.pick_range, small=True),
-                           button("Tất cả", lambda: self.pick_all(True), small=True),
-                           button("Bỏ hết", lambda: self.pick_all(False), small=True),
-                           button("Bỏ chương đã có", self.pick_missing, small=True), "stretch"))
+        lay.addLayout(hbox(self.range_entry, button("Chọn khoảng", self.pick_range, "quiet", small=True),
+                           button("Tất cả", lambda: self.pick_all(True), "quiet", small=True),
+                           button("Bỏ hết", lambda: self.pick_all(False), "quiet", small=True),
+                           button("Bỏ chương đã có", self.pick_missing, "quiet", small=True), "stretch"))
         lay.addWidget(label("Bấm vào dòng hoặc phím Space để tick/bỏ · Khoảng: 41-60 hoặc 1-5, 8 (theo cột #)", HINT, 9))
         self.tree = _KeyTree({Qt.Key_Space: lambda: self.toggle(self.selected_rows())})
         self.tree.setColumnCount(5)
-        self.tree.setHeaderLabels(["✓", "#", "Mã", "Tên chương", "Đoạn"])
+        self.tree.setHeaderLabels(["", "#", "Mã", "Tên chương", "Đoạn"])
         self.tree.setRootIsDecorated(False)
         self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
         for col, width in enumerate((34, 46, 60, 300, 60)):
@@ -555,7 +556,7 @@ class LibraryDialog(QDialog):
         lay.addWidget(self.tree, 1)
         self.summary = label("", MUTED, 9, wrap=True)
         lay.addWidget(self.summary)
-        self.save_btn = button("📚 Lưu vào thư viện", self.do_save, ACCENT, bold=True)
+        self.save_btn = button("Lưu vào thư viện", self.do_save, "primary", ic="book-plus")
         lay.addLayout(hbox("stretch", self.save_btn, button("Hủy", self.reject)))
 
         self.story_filter.textEdited.connect(lambda _t: (self.r_exist.setChecked(True), self.refresh_story_list()))
@@ -639,7 +640,7 @@ class LibraryDialog(QDialog):
         next_no = state["start"]
         scroll = self.tree.verticalScrollBar().value()
         self.tree.clear()
-        off, dup_color = QColor(HINT), QColor("#c9a063")
+        off, dup_color = QColor(HINT), QColor(WARN)
         rows = []
         for i, (name, items) in enumerate(groups):
             name = name or f"Chương {i + 1}"
@@ -673,8 +674,8 @@ class LibraryDialog(QDialog):
             set_label(self.summary, f"{head} {plan['slug']} | {plan['title']} — lưu {n}/{len(groups)} chương{span}"
                       + (f" · {dups} chương trùng tên với chương đã có" if dups else ""), MUTED)
         self.save_btn.setEnabled(bool(plan["chapters"]) and not plan["error"])
-        self.save_btn.setText(f"📚 Lưu {len(plan['chapters'])} chương vào thư viện" if plan["chapters"]
-                              else "📚 Lưu vào thư viện")
+        self.save_btn.setText(f"Lưu {len(plan['chapters'])} chương vào thư viện" if plan["chapters"]
+                              else "Lưu vào thư viện")
 
     def selected_rows(self):
         return [int(item.data(0, Qt.UserRole)) for item in self.tree.selectedItems()]
@@ -749,17 +750,17 @@ class _KeyTree(QTreeWidget):
         super().keyPressEvent(event)
 
 
-# ═════════════════════════ Scan Names ═════════════════════════
+# ═════════════════════════ Quét tên ═════════════════════════
 
 class ScanNamesDialog(QDialog):
-    COLUMNS = (("sel", "✓", 34), ("cn", "Tiếng Trung", 130), ("type", "Loại", 80), ("count", "Xuất hiện", 80),
+    COLUMNS = (("sel", "", 34), ("cn", "Tiếng Trung", 130), ("type", "Loại", 80), ("count", "Xuất hiện", 80),
                ("conf", "Điểm", 64), ("vi", "Bản dịch sẽ lưu", 220), ("alt", "Gợi ý còn lại", 180))
     SOURCES = (("moxhi_vi", "Moxhi"), ("hanviet", "HV"), ("api_vi", "API"))
 
     def __init__(self, app, candidates):
         super().__init__(app)
         self.app = app
-        self.setWindowTitle("🔍 Scan Names — Danh sách tên phát hiện")
+        self.setWindowTitle("Quét tên")
         self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         restore_geometry(self, "builder_scan_names", 920, 680)
         self.setMinimumSize(760, 560)
@@ -785,12 +786,13 @@ class ScanNamesDialog(QDialog):
         lay.setContentsMargins(0, 0, 0, 8)
         lay.setSpacing(0)
         top = QFrame()
-        top.setStyleSheet(f"QFrame {{ background: {PANEL}; }} QWidget {{ background: {PANEL}; }}")
+        top.setStyleSheet(f"QFrame {{ background: {BG}; border-bottom: 1px solid {LINE}; }} "
+                          f"QLabel, QCheckBox {{ background: transparent; border: none; }}")
         tl = QVBoxLayout(top)
         tl.setContentsMargins(16, 10, 16, 6)
         self.count_lbl = label(f"{len(self.candidates)} ứng viên tìm được", MUTED, 9)
-        tl.addLayout(hbox(label("🔍 Scan Names", "#f4ede1", 12, True), self.count_lbl, "stretch",
-                          button("🔄 Quét lại", self.rerun, "#3a332c", small=True)))
+        tl.addLayout(hbox(label("Quét tên", TEXT, 13, True), self.count_lbl, "stretch",
+                          button("Quét lại", self.rerun, "quiet", ic="refresh", small=True)))
         self.tier_buttons = {}
         tiers = []
         for key, text in (("sure", "Chắc chắn"), ("review", "Cần xem"), ("all", "Tất cả")):
@@ -800,7 +802,7 @@ class ScanNamesDialog(QDialog):
         tl.addLayout(hbox(*tiers, "stretch", label("Chắc chắn = 2 bộ quét cùng thấy, tên ≥2 chữ điểm ≥95%, "
                                                     "hoặc lặp lại nhiều lần · Cần xem: còn lại", HINT, 9)))
         self.type_combo = QComboBox()
-        self.type_combo.addItems(["TẤT CẢ"] + sorted({c["type"] for c in self.candidates}))
+        self.type_combo.addItems(["Tất cả"] + sorted({c["type"] for c in self.candidates}))
         self.min_conf = QSpinBox()
         self.min_conf.setRange(0, 99)
         self.search = LineEdit()
@@ -833,23 +835,25 @@ class ScanNamesDialog(QDialog):
         lay.addLayout(table, 1)
 
         detail = QFrame()
-        detail.setStyleSheet(f"QFrame {{ background: {PANEL}; }} QLabel {{ background: {PANEL}; }}")
+        detail.setObjectName("panel")
+        detail.setStyleSheet(f"QFrame#panel {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 12px; }} "
+                             f"QLabel {{ background: transparent; }}")
         dl = QVBoxLayout(detail)
         dl.setContentsMargins(12, 8, 12, 8)
-        self.detail_cn = label("—", "#f4ede1", 14, True)
-        self.detail_cn.setFont(QFont(CN_FONT, 14, QFont.Bold))
+        self.detail_cn = label("—", TEXT, 14, True)
+        self.detail_cn.setFont(QFont(CN_FONT, 14, QFont.Medium))
         self.detail_meta = label("", MUTED, 9)
         dl.addLayout(hbox(self.detail_cn, (self.detail_meta, 1)))
         self.vi_entry = _ScanEntry(self)
         self.vi_entry.setStyleSheet(f"background: {FIELD}; font-size: 11pt;")
         self.vi_entry.textEdited.connect(self.on_vi_change)
-        dl.addLayout(hbox(label("Bản dịch:", OK_GREEN, 9, True), (self.vi_entry, 1),
-                          button("Copy Hán", self.copy_chinese, ACCENT, small=True, bold=True),
-                          button("Thêm", self.add_current, "#46734f", small=True, bold=True),
-                          button("Bỏ qua", lambda: self.ignore_rows(self.selection()), "#3a332c", small=True, bold=True)))
-        self.moxhi_btn = button("Moxhi: —", lambda: self.use_source("moxhi_vi"), FIELD, fg="#c9b8e0", small=True)
-        self.hv_btn = button("Hán-Việt: —", lambda: self.use_source("hanviet"), FIELD, fg="#f0d9a8", small=True)
-        self.api_btn = button("API: —", lambda: self.use_source("api_vi"), FIELD, fg="#ddd5c7", small=True)
+        dl.addLayout(hbox(label("Bản dịch", TEXT2, 9, True), (self.vi_entry, 1),
+                          button("Copy Hán", self.copy_chinese, ic="copy", small=True),
+                          button("Thêm", self.add_current, "quiet", ic="plus", small=True),
+                          button("Bỏ qua", lambda: self.ignore_rows(self.selection()), "quiet", ic="x", small=True)))
+        self.moxhi_btn = button("Moxhi: —", lambda: self.use_source("moxhi_vi"), "quiet", small=True)
+        self.hv_btn = button("Hán-Việt: —", lambda: self.use_source("hanviet"), "quiet", small=True)
+        self.api_btn = button("API: —", lambda: self.use_source("api_vi"), "quiet", small=True)
         dl.addLayout(hbox(label("Gợi ý:", MUTED, 9), self.moxhi_btn, self.hv_btn, self.api_btn, "stretch"))
         self.context = QTextEdit()
         self.context.setReadOnly(True)
@@ -866,7 +870,9 @@ class ScanNamesDialog(QDialog):
 
         # Thêm tên thủ công: cho tên bộ quét bỏ sót (bôi đen trong ngữ cảnh để điền nhanh)
         manual = QFrame()
-        manual.setStyleSheet(f"QFrame {{ background: {PANEL}; }} QLabel {{ background: {PANEL}; }}")
+        manual.setObjectName("panel")
+        manual.setStyleSheet(f"QFrame#panel {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 12px; }} "
+                             f"QLabel {{ background: transparent; }}")
         ml = QHBoxLayout(manual)
         ml.setContentsMargins(12, 8, 12, 8)
         self.manual_cn = LineEdit()
@@ -876,22 +882,21 @@ class ScanNamesDialog(QDialog):
         self.manual_info = label("", MUTED, 9)
         self.manual_info.setMinimumWidth(150)
         self.manual_auto = ""
-        for w in (label("Thêm tên thủ công:", WARN, 9, True), self.manual_cn, label("="), self.manual_vi):
+        for w in (label("Thêm tên thủ công", TEXT2, 9, True), self.manual_cn, label("="), self.manual_vi):
             ml.addWidget(w, 1 if w is self.manual_vi else 0)
         ml.addWidget(self.manual_info)
-        ml.addWidget(button("Thêm", self.add_manual, "#46734f", small=True, bold=True))
+        ml.addWidget(button("Thêm", self.add_manual, "quiet", ic="plus", small=True))
         wrap2 = QVBoxLayout()
         wrap2.setContentsMargins(12, 4, 12, 0)
         wrap2.addWidget(manual)
         lay.addLayout(wrap2)
         lay.addLayout(hbox(label("Mẹo: bôi đen một tên trong khung ngữ cảnh ở trên để điền nhanh vào ô thêm thủ công.",
                                  HINT, 9), margins=(16, 2, 16, 4)))
-        self.temp_box = QCheckBox("🏷 Thêm làm name tạm")
-        self.temp_box.setStyleSheet("color: #e8c27a;")
-        lay.addLayout(hbox(button("Chọn mục đang hiện (có bản dịch)", lambda: self.select_visible(True), fg="#ddd5c7"),
-                           button("Bỏ chọn đang hiện", lambda: self.select_visible(False), fg=MUTED), "stretch",
-                           self.temp_box, button("✅ Thêm các mục đã chọn", self.add_selected, "#6a5683", bold=True),
-                           button("Đóng", self.reject, fg=MUTED), margins=(12, 8, 12, 0)))
+        self.temp_box = QCheckBox("Thêm làm name tạm")
+        lay.addLayout(hbox(button("Chọn mục đang hiện (có bản dịch)", lambda: self.select_visible(True)),
+                           button("Bỏ chọn đang hiện", lambda: self.select_visible(False)), "stretch",
+                           self.temp_box, button("Thêm các mục đã chọn", self.add_selected, "primary", ic="plus"),
+                           button("Đóng", self.reject), margins=(12, 8, 12, 0)))
 
         self.type_combo.currentTextChanged.connect(lambda _t: self.rebuild())
         self.min_conf.valueChanged.connect(lambda _v: self._filter_timer.start())
@@ -937,7 +942,7 @@ class ScanNamesDialog(QDialog):
         if not self.edited[c["cn"]].strip():
             color = QColor(WARN)
         elif c["cn"] in self.selected:
-            color = QColor("#c9b8e0")
+            color = QColor(TEXT)
         for col in range(len(self.COLUMNS)):
             item.setForeground(col, color if color else QColor(TEXT))
 
@@ -948,7 +953,7 @@ class ScanNamesDialog(QDialog):
         rows = [c for c in self.candidates
                 if c["cn"] not in self.ignored
                 and (self.tier == "all" or core.is_sure_candidate(c) == (self.tier == "sure"))
-                and (filter_type == "TẤT CẢ" or c["type"] == filter_type)
+                and (filter_type == "Tất cả" or c["type"] == filter_type)
                 and c["confidence"] * 100 >= min_conf
                 and (not query or query in c["cn"].casefold() or query in self.edited[c["cn"]].casefold())]
         col = self.sort["col"]
@@ -991,9 +996,11 @@ class ScanNamesDialog(QDialog):
         counts["review"] = counts["all"] - counts["sure"]
         for key, (btn, text) in self.tier_buttons.items():
             active = self.tier == key
-            btn.setText(f"{text} ({counts[key]})")
-            btn.setStyleSheet(f"QPushButton {{ background: {'#6a5683' if active else FIELD}; "
-                              f"color: {'white' if active else MUTED}; }}")
+            btn.setText(f"{text}  {counts[key]}")
+            # Nhóm đang xem: một bậc bề mặt sáng hơn, không đổi màu.
+            btn.setStyleSheet(f"QPushButton {{ background: {HOVER if active else 'transparent'}; "
+                              f"border-color: {LINE if active else 'transparent'}; "
+                              f"color: {TEXT if active else TEXT2}; }}")
         self.count_lbl.setText(f"{len(left)} ứng viên · đang hiện {self.tree.topLevelItemCount()} · "
                                f"đã chọn {len(self.selected)}")
 
@@ -1056,8 +1063,8 @@ class ScanNamesDialog(QDialog):
         self.moxhi_btn.setEnabled(bool(c.get("moxhi_vi")))
         cursor = self.context.textCursor()
         plain, hit = QTextCharFormat(), QTextCharFormat()
-        hit.setForeground(QColor("#f0d9a8"))
-        hit.setBackground(QColor("#3a2a12"))
+        hit.setForeground(QColor("#f3d2c8"))
+        hit.setBackground(QColor("#4a2a23"))
         for ctx in c.get("contexts", []) or ["(không có ngữ cảnh mẫu)"]:
             line = "… " + ctx.replace("\n", " ") + " …"
             for piece_i, piece in enumerate(line.split(cn)):
@@ -1148,12 +1155,12 @@ class ScanNamesDialog(QDialog):
             return
         vi_text = self.edited[cn].strip()
         if not vi_text:
-            warn(self, "Chú ý", "Vui lòng nhập tên tiếng Việt!")
+            warn(self, "Chú ý", "Vui lòng nhập tên tiếng Việt")
             return
         temporary = self.temp_box.isChecked()
         if self.app.add_names([(cn, vi_text)], temporary, parent=self):
             self.remove_rows([cn])
-            set_label(self.status, f"✅ Đã thêm{' name tạm' if temporary else ''}: {cn} = {vi_text}", OK_GREEN)
+            set_label(self.status, f"Đã thêm{' name tạm' if temporary else ''}: {cn} = {vi_text}", OK_GREEN)
             self.tree.setFocus()
 
     def focus_vi(self):
@@ -1194,7 +1201,7 @@ class ScanNamesDialog(QDialog):
         if self.app.add_names([(cn, vi)], temporary, parent=self):
             if cn in self.by_cn and cn not in self.ignored:
                 self.remove_rows([cn])
-            set_label(self.status, f"✅ Đã thêm{' name tạm' if temporary else ''} (thủ công): {cn} = {vi}", OK_GREEN)
+            set_label(self.status, f"Đã thêm{' name tạm' if temporary else ''} (thủ công): {cn} = {vi}", OK_GREEN)
             self.manual_cn.clear()
             self.manual_vi.clear()
             self.manual_auto = ""
@@ -1231,7 +1238,7 @@ class ScanNamesDialog(QDialog):
             return
         self.remove_rows([cn for cn, _vi in entries])
         suffix = f"; bỏ qua {missing} mục trống" if missing else ""
-        set_label(self.status, f"✅ Đã lưu {len(entries)} tên vào {'name tạm' if temporary else 'name.cfg'}{suffix}",
+        set_label(self.status, f"Đã lưu {len(entries)} tên vào {'name tạm' if temporary else 'name.cfg'}{suffix}",
                   OK_GREEN)
 
 
@@ -1264,7 +1271,7 @@ class TempNamesDialog(QDialog):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        self.setWindowTitle("🏷 Name tạm — chỉ dùng cho lượt dịch này")
+        self.setWindowTitle("Name tạm — chỉ dùng cho lượt dịch này")
         restore_geometry(self, "builder_temp_names", 540, 460)
         self.setMinimumSize(420, 360)
         lay = QVBoxLayout(self)
@@ -1273,14 +1280,14 @@ class TempNamesDialog(QDialog):
                             "Tự xoá sau khi Lưu data.json hoặc Lưu vào thư viện."))
         self.ent_cn, self.ent_vi = LineEdit(), LineEdit()
         self.ent_cn.setFixedWidth(130)
-        lay.addLayout(hbox(self.ent_cn, label("="), (self.ent_vi, 1), button("➕ Thêm", self.add, "#8a5a22")))
+        lay.addLayout(hbox(self.ent_cn, label("="), (self.ent_vi, 1), button("Thêm", self.add, "quiet", ic="plus")))
         self.listbox = QListWidget()
         self.listbox.setSelectionMode(QAbstractItemView.ExtendedSelection)
         lay.addWidget(self.listbox, 1)
         self.status = label("", MUTED)
         lay.addWidget(self.status)
-        lay.addLayout(hbox(button("Xoá mục chọn", self.remove_selected), button("Xoá hết", self.clear_all, "#5a2a24"),
-                           "stretch", button("💾 Lưu vĩnh viễn vào name.cfg", self.make_permanent, ACCENT),
+        lay.addLayout(hbox(button("Xoá mục chọn", self.remove_selected, "quiet", ic="trash"), button("Xoá hết", self.clear_all, "danger", ic="trash"),
+                           "stretch", button("Lưu vĩnh viễn vào name.cfg", self.make_permanent, "primary", ic="save"),
                            button("Đóng", self.reject)))
         self.ent_cn.returnPressed.connect(self.ent_vi.setFocus)
         self.ent_vi.returnPressed.connect(self.add)
@@ -1330,7 +1337,7 @@ class TempNamesDialog(QDialog):
         picked = self.picked() or list(self.keys)
         if picked and self.app.add_names([(cn, self.app.temp_names[cn]) for cn in picked], False, parent=self):
             self.refresh()
-            self.status.setText(f"✅ Đã lưu {len(picked)} name vào name.cfg")
+            self.status.setText(f"Đã lưu {len(picked)} name vào name.cfg")
 
     def clear_all(self):
         if self.app.temp_names and ask_yes_no(self, "Xoá name tạm", "Xoá hết name tạm?"):
@@ -1347,7 +1354,7 @@ class R2Dialog(QDialog):
         super().__init__(app)
         self.app = app
         self.busy = False
-        self.setWindowTitle("☁ Cloudflare R2 — nơi lưu truyện cho trang web")
+        self.setWindowTitle("Cloudflare R2 — nơi lưu truyện cho trang web")
         self.creds = r2_store.load_credentials() or {}
         grid = QGridLayout(self)
         grid.setContentsMargins(14, 12, 14, 14)
@@ -1356,10 +1363,10 @@ class R2Dialog(QDialog):
                        0, 0, 1, 2)
         self.fields = {}
         for i, (key, text, secret) in enumerate(self.ROWS, start=1):
-            grid.addWidget(label(text, "#e0d6c6", 9), i, 0)
+            grid.addWidget(label(text, "#d4d4d4", 9), i, 0)
             entry = LineEdit("" if secret else self.creds.get(key, "stv-library" if key == "bucket" else ""))
             entry.setMinimumWidth(420)
-            entry.setStyleSheet("font-family: Consolas;")
+            entry.setStyleSheet(mono_css(10, TEXT))
             if secret:
                 entry.setEchoMode(QLineEdit.EchoMode.Password)
             grid.addWidget(entry, i, 1)
@@ -1368,10 +1375,10 @@ class R2Dialog(QDialog):
             grid.addWidget(label("(để trống ô Secret = giữ khoá đã lưu)", HINT, 8), 5, 1)
         self.status = label(f"Cấu hình: {r2_store.config_path()}" if self.creds else "Chưa cấu hình.", OK_GREEN, 9, wrap=True)
         grid.addWidget(self.status, 6, 0, 1, 2)
-        grid.addLayout(hbox(button("Lưu & kiểm tra", self.save_and_check, "#46734f", bold=True),
-                            button("Đồng bộ ngay", self.sync_now, "#6a5683", bold=True),
-                            button("Xoá file thừa", self.prune, "#8a372e", bold=True), "stretch",
-                            button("Tải truyện từ R2 về", self.restore, bold=True)), 7, 0, 1, 2)
+        grid.addLayout(hbox(button("Lưu & kiểm tra", self.save_and_check, "primary", ic="check"),
+                            button("Đồng bộ ngay", self.sync_now, ic="refresh"),
+                            button("Xoá file thừa", self.prune, "danger"), "stretch",
+                            button("Tải truyện từ R2 về", self.restore, "quiet", ic="cloud")), 7, 0, 1, 2)
 
     def run(self, text, job, done):
         if self.busy:
@@ -1380,33 +1387,34 @@ class R2Dialog(QDialog):
         self.status.setText(text)
 
         def work():
+            # job() trả (thành công?, thông báo); ngoại lệ là thất bại.
             try:
-                message = job()
+                ok, message = job()
             except Exception as exc:
-                message = f"⚠ {exc}"
-            self.app.bridge.call(self._finish, message, done)
+                ok, message = False, str(exc)
+            self.app.bridge.call(self._finish, ok, message, done)
         threading.Thread(target=work, daemon=True).start()
 
-    def _finish(self, message, done):
+    def _finish(self, ok, message, done):
         self.busy = False
-        self.status.setText(message)
-        done(message)
+        set_label(self.status, message, OK_GREEN if ok else ERROR)
+        done(ok, message)
 
     def save_and_check(self):
         values = {k: e.text().strip() for k, e in self.fields.items()}
         if not values["secret_access_key"]:
             values["secret_access_key"] = self.creds.get("secret_access_key", "")
         if not all(values.values()):
-            self.status.setText("⚠ Điền đủ 4 ô.")
+            self.status.setText("Điền đủ 4 ô.")
             return
 
         def job():
             r2_store.R2Client(values).check()          # thử ghi + xoá một file nhỏ
             r2_store.save_credentials(**values)
-            return "✅ Kết nối được và đã lưu khoá. Bấm “Đồng bộ ngay” để đẩy truyện lên."
+            return True, "Kết nối được và đã lưu khoá. Bấm “Đồng bộ ngay” để đẩy truyện lên"
 
-        def saved(message):
-            if not message.startswith("✅"):
+        def saved(ok, _message):
+            if not ok:
                 return
             self.creds.update(values)
             # Xoá cảnh báo "chưa cấu hình" cũ trên thanh trạng thái và đẩy ngay phần còn chờ.
@@ -1417,7 +1425,7 @@ class R2Dialog(QDialog):
 
     def sync_now(self, mass=False):
         if not r2_store.load_credentials():
-            self.status.setText("⚠ Chưa có khoá: lưu khoá trước.")
+            self.status.setText("Chưa có khoá: lưu khoá trước.")
             return
 
         def job():
@@ -1425,13 +1433,13 @@ class R2Dialog(QDialog):
             result = r2_store.sync(BASE_DIR, client, lambda m: self.app.bridge.call(self.status.setText, m),
                                    allow_mass_delete=mass)
             if result.errors:
-                return f"⚠ {result.summary()} — {result.errors[0]}"
+                return False, f"{result.summary()} — {result.errors[0]}"
             if result.held_deletes:
-                return (f"⚠ {result.summary()}. Có {len(result.held_deletes)} file trên R2 không còn trên máy "
-                        "(vd. {}) — kiểm tra rồi bấm “Xoá file thừa”.".format(result.held_deletes[0]))
-            return f"✅ R2: {result.summary()}."
+                return False, (f"{result.summary()}. Có {len(result.held_deletes)} file trên R2 không còn trên máy "
+                               "(vd. {}) — kiểm tra rồi bấm “Xoá file thừa”".format(result.held_deletes[0]))
+            return True, f"R2: {result.summary()}"
         self.run("Đang đồng bộ… (lần đầu đẩy toàn bộ truyện, có thể mất vài phút)", job,
-                 lambda m: self.app.set_status(m.replace("✅ ", ""), ERROR if m.startswith("⚠") else None))
+                 lambda ok, m: self.app.set_status(m, None if ok else ERROR))
 
     def prune(self):
         if ask_yes_no(self, "Xoá file thừa trên R2", "Xoá trên R2 mọi chương/truyện không còn trong thư mục "
@@ -1446,9 +1454,9 @@ class R2Dialog(QDialog):
         def job():
             count, errors = r2_store.restore(BASE_DIR, progress=lambda m: self.app.bridge.call(self.status.setText, m))
             if errors:
-                return f"⚠ Đã ghi {count} file, {len(errors)} lỗi (vd. {errors[0]})."
-            return f"✅ Đã ghi {count} file."
-        self.run("Đang tải từ R2 về…", job, lambda m: None)
+                return False, f"Đã ghi {count} file, {len(errors)} lỗi (vd. {errors[0]})"
+            return True, f"Đã ghi {count} file"
+        self.run("Đang tải từ R2 về…", job, lambda ok, m: None)
 
 
 # ═════════════════════════ Cửa sổ chính ═════════════════════════
@@ -1488,52 +1496,65 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
 
     def setup_ui(self):
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(20, 10, 20, 8)
-        title = label("DỊCH TRUYỆN TRUNG - VIỆT", "#f4ede1", 14, True)
-        title.setAlignment(Qt.AlignCenter)
-        lay.addWidget(title)
+        lay.setContentsMargins(32, 24, 32, 0)
+        lay.setSpacing(16)
+
+        title_box = QVBoxLayout()
+        title_box.setSpacing(4)
+        title_box.addWidget(label("Tên truyện", HINT, 9))
         self.ent_title = LineEdit()
-        lay.addLayout(hbox(label("Tên truyện:"), (self.ent_title, 1)))
-        self.lbl_counter = label("", "#8a7f70", 9)
-        lay.addLayout(hbox(label("Nội dung tiếng Trung:"), "stretch", self.lbl_counter, margins=(0, 8, 0, 0)))
-        self.txt_area = PlainTextEdit()
+        self.ent_title.setPlaceholderText("Tên truyện (đặt tên thư mục khi lưu)")
+        self.ent_title.setStyleSheet(f"QLineEdit {{ background: transparent; border: none; border-radius: 0; "
+                                     f"border-bottom: 1px solid {LINE}; font-size: 16pt; font-weight: 500; "
+                                     f"padding: 2px 0 8px; }} QLineEdit:focus {{ border-bottom-color: #4a4a4e; }}")
+        title_box.addWidget(self.ent_title)
+        lay.addLayout(title_box)
+
+        self.btn_file = button("Mở file", self.load_file, ic="folder-open", tip="Mở file .txt (Ctrl+O)")
+        self.btn_draft = button("Mở nháp", self.open_draft, ic="history")
+        self.btn_scan = button("Quét tên", self.open_scan_names_dialog, ic="scan",
+                               tip="Tìm tên riêng trong bài để thêm vào name.cfg")
+        self.btn_temp_names = button("Name tạm", lambda: TempNamesDialog(self).exec(), ic="tag",
+                                     tip="Name chỉ dùng cho lượt dịch này")
+        self.btn_r2 = button("", lambda: R2Dialog(self).exec(), "ghost", ic="cloud",
+                             tip="Cloudflare R2 — khoá API, đồng bộ, tải truyện về")
+        self.lbl_counter = label("", HINT, 9)
+        self.lbl_counter.setStyleSheet(mono_css(9))
+        self.btn_clear = button("Xóa tất cả", self.clear_all, "danger", ic="trash")
+        self.btn_cancel = button("Huỷ", self.cancel_translation, "danger", ic="x")
+        self.btn_run = with_keycap(button("Dịch", self.start_thread, "primary"), "Ctrl ↵")
+        self.btn_clear.hide()
+        self.btn_cancel.hide()
+        self.btn_r2.setVisible(not self.embedded)   # trong studio: R2 ở chân thanh bên
+        lay.addLayout(hbox(self.btn_file, self.btn_draft, self.btn_scan, self.btn_temp_names, self.btn_r2, "stretch",
+                           self.lbl_counter, self.btn_clear, self.btn_cancel, self.btn_run, spacing=8))
+
+        self.txt_area = GutterEdit()
         self.txt_area.setAcceptDrops(False)   # file thả vào đâu cũng do cửa sổ xử lý
-        self.txt_area.setStyleSheet(f"QPlainTextEdit {{ font-family: '{CN_FONT}'; font-size: 11pt; padding: 6px; }}")
+        self.txt_area.setPlaceholderText("Dán chữ Trung vào đây, hoặc thả file .txt vào cửa sổ")
         self.find_bar = FindBar(self.txt_area, self)
         lay.addWidget(self.find_bar)
         lay.addWidget(self.txt_area, 1)
-
-        self.drop_zone = QLabel("📂  Kéo thả file .txt vào đây")
-        self.drop_zone.setAlignment(Qt.AlignCenter)
         self._drop_style(False)
-        lay.addWidget(self.drop_zone)
 
-        self.btn_file = button("📁 Chọn File .txt", self.load_file)
-        self.btn_scan = button("🔍 Scan Names", self.open_scan_names_dialog, "#6a5683")
-        self.btn_draft = button("📝 Mở nháp", self.open_draft)
-        self.btn_temp_names = button("🏷 Name tạm", lambda: TempNamesDialog(self).exec())
-        self.btn_r2 = button("☁ R2", lambda: R2Dialog(self).exec())
-        self.btn_clear = button("🗑️ Xóa tất cả", self.clear_all, "#9a3f35")
-        self.btn_cancel = button("⏹ Huỷ", self.cancel_translation, "#8a372e")
-        self.btn_run = button("🚀 Bắt đầu dịch", self.start_thread, ACCENT, bold=True)
-        self.btn_clear.hide()
-        self.btn_cancel.hide()
-        lay.addLayout(hbox(self.btn_file, self.btn_scan, self.btn_draft, self.btn_temp_names, self.btn_r2, "stretch",
-                           self.btn_clear, self.btn_cancel, self.btn_run, margins=(0, 6, 0, 0)))
+        bar = QWidget()
+        bar.setObjectName("statusbar")
+        bar.setAttribute(Qt.WA_StyledBackground, True)
+        bar.setStyleSheet(f"QWidget#statusbar {{ border-top: 1px solid {LINE}; }}")
+        bar.setFixedHeight(36)
+        self.lbl_status = label("Sẵn sàng", TEXT2, 9)
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
-        self.progress.setFixedHeight(8)
+        self.progress.setFixedSize(160, 4)
         self.progress.setRange(0, 1000)
-        holder = QWidget()   # giữ chỗ cố định: thanh hiện/ẩn không làm co giãn ô nội dung
-        holder.setFixedHeight(14)
-        hl = QVBoxLayout(holder)
-        hl.setContentsMargins(0, 3, 0, 3)
-        hl.addWidget(self.progress)
         self.progress.hide()
-        lay.addWidget(holder)
-        self.lbl_status = label("Sẵn sàng  ·  Ctrl+Enter để dịch", "#8a7f70")
-        self.lbl_status.setAlignment(Qt.AlignCenter)
-        lay.addWidget(self.lbl_status)
+        bl = QHBoxLayout(bar)
+        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setSpacing(16)
+        bl.addWidget(self.lbl_status, 1)
+        bl.addWidget(self.progress)
+        bl.addWidget(label("Thả file .txt vào cửa sổ để mở", HINT, 9))
+        lay.addWidget(bar)
 
         # Chỉ có hiệu lực khi đang ở trang này (studio có 2 trang cùng phím tắt).
         ctx = Qt.WidgetWithChildrenShortcut
@@ -1545,9 +1566,10 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
                   lambda: self.find_bar.isVisible() and self.find_bar.close_bar(), context=Qt.WidgetShortcut)
 
     def _drop_style(self, active):
-        self.drop_zone.setStyleSheet(
-            f"QLabel {{ background: {FIELD if active else PANEL}; color: {'#d9a35c' if active else '#8a7f70'}; "
-            f"border: 2px dashed {'#d9a35c' if active else '#3a332c'}; border-radius: 4px; padding: 12px; }}")
+        """Rê file qua cửa sổ: ô nội dung đổi viền để báo thả được."""
+        border = "#8a8a8a" if active else LINE
+        self.txt_area.setStyleSheet(f"QPlainTextEdit {{ font-family: '{CN_FONT}'; font-size: 11pt; "
+                                    f"padding: 12px 16px; border: 1px solid {border}; }}")
 
     def set_status(self, text, color=None):
         set_label(self.lbl_status, text, color)
@@ -1573,7 +1595,7 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
         paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
         txt_files = [p for p in paths if p.lower().endswith(".txt")]
         if not txt_files:
-            warn(self, "Chú ý", "Chỉ hỗ trợ file .txt!")
+            warn(self, "Chú ý", "Chỉ hỗ trợ file .txt")
             return
         event.acceptProposedAction()
         self._load_from_path(txt_files[0])
@@ -1616,7 +1638,7 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
         self.ent_title.clear()
         self.txt_area.clear()
         self.clear_temp_names()   # truyện mới: name tạm của truyện cũ không còn dùng
-        self.set_status("Sẵn sàng", "#8a7f70")
+        self.set_status("Sẵn sàng", HINT)
         self.btn_clear.hide()
 
     def review_closed(self):
@@ -1624,8 +1646,9 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
         if not self.reviews and not self._busy:
             self.btn_run.setEnabled(True)
             self.btn_clear.show()
-            if not self.lbl_status.text().startswith(("✅", "📚")):
-                self.set_status("Sẵn sàng", "#8a7f70")
+            if not getattr(self, "_keep_status", False):   # giữ thông báo "đã lưu" vừa hiện
+                self.set_status("Sẵn sàng", HINT)
+            self._keep_status = False
 
     # ── name tạm ──
 
@@ -1646,8 +1669,7 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
 
     def refresh_temp_names_button(self):
         count = len(self.temp_names)
-        self.btn_temp_names.setText(f"🏷 Name tạm ({count})" if count else "🏷 Name tạm")
-        self.btn_temp_names.setStyleSheet("QPushButton { background: #8a5a22; }" if count else "")
+        self.btn_temp_names.setText(f"Name tạm  {count}" if count else "Name tạm")
 
     def add_names(self, entries, temporary, parent=None):
         """Thêm vào name tạm hoặc name.cfg tuỳ lựa chọn của người dùng."""
@@ -1666,11 +1688,11 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
     def open_scan_names_dialog(self):
         text = raw_text(self.txt_area).strip()
         if not text:
-            warn(self, "Chú ý", "Vui lòng nhập nội dung tiếng Trung trước!")
+            warn(self, "Chú ý", "Vui lòng nhập nội dung tiếng Trung trước")
             return
         QApplication.setOverrideCursor(Qt.WaitCursor)
         self.btn_scan.setEnabled(False)
-        self.btn_scan.setText("⏳ Đang quét...")
+        self.btn_scan.setText("Đang quét…")
         known_temp = set(self.temp_names)
 
         def worker():
@@ -1684,16 +1706,16 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
         def done(candidates, api_warning, err):
             QApplication.restoreOverrideCursor()
             self.btn_scan.setEnabled(True)
-            self.btn_scan.setText("🔍 Scan Names")
+            self.btn_scan.setText("Quét tên")
             if err:
                 error(self, "Lỗi", f"Lỗi khi quét tên:\n{err}")
                 return
             note = getattr(self, "_scan_note", "")
-            self.set_status(f"Đã quét xong: tìm thấy {len(candidates)} ứng viên" + (f" · ⚠ {note}" if note else ""),
+            self.set_status(f"Đã quét xong: tìm thấy {len(candidates)} ứng viên" + (f" · {note}" if note else ""),
                             WARN if note else None)
             if api_warning:
                 warn(self, "Không tự dịch được tên",
-                     f"Tên người vẫn có gợi ý Hán-Việt; mục còn trống có thể dùng nút Copy Hán để tra.\n\n{api_warning}")
+                     f"Tên người vẫn có gợi ý Hán-Việt; mục còn trống có thể dùng nút “Copy Hán” để tra.\n\n{api_warning}")
             dlg = ScanNamesDialog(self, candidates)
             dlg.setAttribute(Qt.WA_DeleteOnClose)
             dlg.show()
@@ -1708,7 +1730,7 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
             self.btn_run.setEnabled(False)
             self.btn_clear.hide()
             self.btn_cancel.setEnabled(True)
-            self.btn_cancel.setText("⏹ Huỷ")
+            self.btn_cancel.setText("Huỷ")
             self.btn_cancel.show()
             self._progress_anim.stop()
             self.progress.setValue(0)
@@ -1735,15 +1757,15 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
         title = self.ent_title.text().strip()
         content = raw_text(self.txt_area).strip()
         if not title or not content:
-            warn(self, "Chú ý", "Vui lòng nhập tiêu đề và nội dung!")
+            warn(self, "Chú ý", "Vui lòng nhập tiêu đề và nội dung")
             return
         slug = core.story_slug(title)
         if not slug:
-            warn(self, "Chú ý", "Tiêu đề không hợp lệ, không thể tạo slug!")
+            warn(self, "Chú ý", "Tiêu đề không hợp lệ, không thể tạo slug")
             return
         self._cancel_event = threading.Event()
         self._set_busy(True)
-        self.set_status(f"Slug: {slug} — Đang xử lý dữ liệu...", "#d9a35c")
+        self.set_status(f"Slug: {slug} — Đang xử lý dữ liệu...", TEXT2)
         # Chụp name tạm trên luồng chính; luồng nền không đọc trạng thái giao diện.
         self._worker = threading.Thread(target=self.run_process,
                                         args=(title, slug, content, self._cancel_event, dict(self.temp_names)),
@@ -1762,7 +1784,7 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
         if done:
             remaining = (time.time() - started) / done * (total - done)
             text += f" · còn ~{remaining / 60:.0f} phút" if remaining >= 90 else f" · còn ~{remaining:.0f} giây"
-        self.set_status(text + "...", "#d9a35c")
+        self.set_status(text + "...", TEXT2)
 
     def run_process(self, title, slug, content, cancel, temp_names=None):
         """Luồng nền: không chạm widget, mọi cập nhật qua bridge."""
@@ -1778,7 +1800,7 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
         self._set_busy(False)
         self.btn_run.setEnabled(True)
         self.btn_clear.show()
-        self.set_status("❌ Lỗi khi dịch", ERROR)
+        self.set_status("Lỗi khi dịch", ERROR)
         error(self, "Lỗi", f"Lỗi khi dịch:\n{exc}")
 
     def _translation_finished(self, title, slug, cn_lines, vi_lines, cancelled, total):
@@ -1824,8 +1846,7 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Story Translator")
-    app.setFont(QFont("Segoe UI", 10))
-    app.setStyleSheet(STYLE)
+    apply_theme(app, "SyndoriaMiku.StoryTranslator")
     window = TranslatorWindow()
     window.show()
     sys.exit(app.exec())

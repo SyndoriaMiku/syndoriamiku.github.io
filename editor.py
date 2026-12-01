@@ -17,20 +17,20 @@ for _stream in (sys.stdout, sys.stderr):
 from PySide6.QtCore import QStringListModel, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut, QTextCursor, QTextFormat
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QCompleter, QDialog, QFileDialog,
-                               QFrame, QGridLayout, QHBoxLayout, QHeaderView, QSplitter, QTableWidget,
+                               QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QSplitter, QTableWidget,
                                QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget)
 
 import library_store as store
 import editor_core as ec
 from library_store import CatalogError, read_catalog, write_catalog
-from qt_widgets import (ACCENT, ERROR, HINT, STYLE, FindBar, LineEdit, PlainTextEdit, ask_yes_no,
-                        ask_yes_no_cancel, button, error, info, label, py_offset, qt_offsets, raw_text,
-                        restore_geometry, save_geometry, selected_text, set_label, warn)
+from qt_widgets import (ACCENT, ERROR, HINT, HOVER, LINE, OK_GREEN, RAISED, TEXT2, WARN, FindBar, LineEdit,
+                        PlainTextEdit, apply_theme, ask_yes_no, ask_yes_no_cancel, button, error, info, keycap, label,
+                        mono_css, py_offset, qt_offsets, raw_text, restore_geometry, save_geometry, section,
+                        selected_text, set_label, warn, with_keycap)
 from translator_core import BG, FIELD, MUTED, PANEL, TEXT
 
-CARD = "#1e1b17"
-GOLD = "#d9a35c"
-FLASH_COLORS = {"ok": GOLD, "warn": "#e8c27a", "error": ERROR, "info": MUTED}
+GOLD = TEXT2
+FLASH_COLORS = {"ok": OK_GREEN, "warn": WARN, "error": ERROR, "info": TEXT2}
 
 
 def hbox(*items, margins=(0, 0, 0, 0), spacing=6):
@@ -47,8 +47,8 @@ def hbox(*items, margins=(0, 0, 0, 0), spacing=6):
     return row
 
 
-def head(text):
-    return label(text, MUTED, 9, True)
+def head(text):  # noqa: D103 — nhãn nhóm, chữ thường
+    return section(text)
 
 
 class StoryPicker(LineEdit):
@@ -66,7 +66,8 @@ class StoryPicker(LineEdit):
         self._completer.setMaxVisibleItems(14)
         self._completer.setWidget(self)
         self._completer.activated.connect(self._choose)
-        self._completer.popup().setStyleSheet(f"background: {FIELD}; color: white; selection-background-color: {ACCENT};")
+        self._completer.popup().setStyleSheet(f"QListView {{ background: {RAISED}; color: {TEXT}; border: 1px solid {LINE}; "
+                                              f"selection-background-color: {HOVER}; padding: 4px; }}")
         self.textEdited.connect(self._filter)
         self.returnPressed.connect(self._enter)
 
@@ -112,9 +113,9 @@ class StoryPicker(LineEdit):
 
 
 def story_picker_row(picker):
-    drop = button("▾", picker.show_all, small=True)
-    drop.setToolTip("Mở danh sách truyện")
-    return hbox((picker, 1), drop, spacing=2)
+    drop = button("", picker.show_all, ic="chevron-down", tip="Mở danh sách truyện")
+    drop.setFixedWidth(32)
+    return hbox((picker, 1), drop, spacing=4)
 
 
 class EditorFindBar(FindBar):
@@ -123,16 +124,21 @@ class EditorFindBar(FindBar):
     def __init__(self, app, edit):
         super().__init__(edit, app)
         self.app = app
-        self.select_above_btn = button("⬆️ Chọn Lên", app.select_above_match, "#6a5683", small=True)
+        self.select_above_btn = button("Chọn Lên", app.select_above_match, "quiet", ic="arrow-up-to-line", small=True)
         self.select_above_btn.setToolTip("Bôi đen từ đầu Nguồn tới kết quả đang xem (để chuyển sang Chương)")
         self.row.insertWidget(self.row.indexOf(self.close_btn), self.select_above_btn)
         self.replace_entry = LineEdit()
-        self.replace_entry.setStyleSheet("font-family: Consolas; font-size: 10pt;")
+        self.replace_entry.setPlaceholderText("Thay bằng")
+        self.replace_entry.setStyleSheet(mono_css(10, TEXT) + f"background: {PANEL};")
         self.replace_row = QWidget()
-        self.replace_row.setLayout(hbox(label("↪ Thay bằng:", "#d6cebf", 9, True), (self.replace_entry, 1),
-                                        button("Thay", app.replace_current, "#3a332c", small=True),
-                                        button("Thay tất cả", app.replace_all, ACCENT, small=True),
-                                        button("Cả truyện…", app.replace_in_whole_story, "#8a5a22", small=True)))
+        gap = QLabel()
+        gap.setFixedWidth(16)
+        self.replace_row.setLayout(hbox(gap, (self.replace_entry, 1),
+                                        button("Thay", app.replace_current, small=True),
+                                        button("Thay tất cả", app.replace_all, small=True),
+                                        button("Cả truyện…", app.replace_in_whole_story, small=True,
+                                               tip="Thay trong mọi chương đã lưu của truyện (có sao lưu)"),
+                                        spacing=8))
         self.rows.addWidget(self.replace_row)
         self.replace_row.hide()
         self.replace_entry.returnPressed.connect(app.replace_current)
@@ -178,10 +184,8 @@ class EditorWindow(QWidget):
 
     def setup_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 18, 24, 10)
-        root.addWidget(label("THƯ VIỆN  /  BIÊN TẬP", GOLD, 9, True))
-        root.addWidget(label("Không gian biên tập", "#f4ede1", 22, True))
-        root.addWidget(label("Chọn truyện · Chỉnh sửa nội dung · Phân chương và lưu vào thư viện", MUTED, 10))
+        root.setContentsMargins(24, 24, 24, 0)
+        root.setSpacing(12)
         self.find_bar = None
         self.panes = QSplitter(Qt.Horizontal)
         self.panes.setHandleWidth(12)
@@ -189,13 +193,19 @@ class EditorWindow(QWidget):
         self.panes.addWidget(self._card(self.build_left))
         self.panes.addWidget(self._card(self.build_right))
         self.find_bar = EditorFindBar(self, self.temp_text)
-        root.addSpacing(8)
         root.addWidget(self.find_bar)
         root.addWidget(self.panes, 1)
-        self.library_status = label("Thư viện", MUTED, 9)
-        root.addLayout(hbox(self.library_status, "stretch",
-                            label("Ctrl+S Lưu  •  Ctrl+O Mở JSON  •  Ctrl+F Tìm  •  Ctrl+H Thay thế", "#8a7f70", 9),
-                            margins=(0, 6, 0, 0)))
+        bar = QWidget()
+        bar.setObjectName("statusbar")
+        bar.setAttribute(Qt.WA_StyledBackground, True)
+        bar.setStyleSheet(f"QWidget#statusbar {{ border-top: 1px solid {LINE}; }}")
+        bar.setFixedHeight(36)
+        self.library_status = label("Thư viện", TEXT2, 9)
+        hints = [self.library_status, "stretch"]
+        for keys, what in (("Ctrl S", "Lưu"), ("Ctrl O", "Mở JSON"), ("Ctrl F", "Tìm"), ("Ctrl H", "Thay")):
+            hints += [keycap(keys), label(what, HINT, 9)]
+        bar.setLayout(hbox(*hints, spacing=6))
+        root.addWidget(bar)
         ctx = Qt.WidgetWithChildrenShortcut
         for keys, slot in (("Ctrl+S", self.save_chapter), ("Ctrl+O", self.pick_json),
                            ("Ctrl+F", lambda: self.show_search()), ("Ctrl+H", lambda: self.show_search(replace=True)),
@@ -205,70 +215,77 @@ class EditorWindow(QWidget):
     def _card(self, build):
         card = QFrame()
         card.setObjectName("card")
-        card.setStyleSheet(f"QFrame#card {{ background: {CARD}; border: 1px solid #3a332c; }}"
-                           f"QFrame#card QLabel, QFrame#card QCheckBox {{ background: {CARD}; }}")
+        card.setStyleSheet(f"QFrame#card {{ background: {BG}; border: none; }}"
+                           f"QFrame#card QLabel, QFrame#card QCheckBox {{ background: transparent; }}")
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(18, 14, 18, 14)
+        lay.setContentsMargins(0, 0, 0, 12)
+        lay.setSpacing(8)
         build(lay)
         return card
 
     def _text_edit(self):
         edit = PlainTextEdit()
-        edit.setStyleSheet(f"QPlainTextEdit {{ background: {BG}; font-size: 11pt; padding: 8px; }}")
+        edit.setStyleSheet("QPlainTextEdit { font-size: 11pt; padding: 12px 16px; }")
         return edit
 
     def build_left(self, lay):
-        lay.addWidget(label("01   Biên tập chương", "#f4ede1", 14, True))
-        lay.addWidget(head("TRUYỆN  ·  Gõ tên hoặc mã để tìm"))
+        lay.addWidget(label("Biên tập chương", TEXT, 13, True))
+        lay.addWidget(head("Truyện"))
         self.story_combo = StoryPicker()
         self.story_combo.picked.connect(lambda _t: self.on_story_selected())
         row = story_picker_row(self.story_combo)
-        row.addWidget(button("+ Truyện mới", self.add_new_story, "#2f2a23", bold=True))
-        row.addWidget(button("Xóa truyện", self.delete_story, "#7a322b", bold=True))
+        row.addWidget(button("Truyện mới", self.add_new_story, "quiet", ic="plus"))
+        row.addWidget(button("Xóa truyện", self.delete_story, "danger", ic="trash"))
         lay.addLayout(row)
-        lay.addWidget(head("CHƯƠNG ĐÃ LƯU"))
+        lay.addSpacing(4)
+        lay.addWidget(head("Chương đã lưu"))
         self.chap_select_combo = QComboBox()
         self.chap_select_combo.setMaxVisibleItems(20)
-        lay.addLayout(hbox((self.chap_select_combo, 1), button("Xóa chương", self.delete_chapter, "#7a322b", bold=True),
-                           button("Mở chương", self.load_chapter_for_edit, "#2f2a23", bold=True)))
+        lay.addLayout(hbox((self.chap_select_combo, 1), button("Xóa chương", self.delete_chapter, "danger", ic="trash"),
+                           button("Mở chương", self.load_chapter_for_edit, "quiet", ic="pen")))
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
-        grid.addWidget(head("ID KẾ TIẾP"), 0, 0)
-        grid.addWidget(head("TÊN CHƯƠNG"), 0, 1)
+        grid.setVerticalSpacing(8)
+        grid.addWidget(head("Mã chương"), 0, 0)
+        grid.addWidget(head("Tên chương"), 0, 1)
         self.chap_entry = LineEdit()
         self.chap_entry.setFixedWidth(110)
         self.chap_title_entry = LineEdit()
         grid.addWidget(self.chap_entry, 1, 0)
         grid.addWidget(self.chap_title_entry, 1, 1)
         lay.addLayout(grid)
-        self.counter_label = label("", "#8a7f70", 9)
-        lay.addLayout(hbox(head("NỘI DUNG"), *self._search_buttons(lambda: self.content_text), "stretch",
-                           self.counter_label, margins=(0, 6, 0, 0)))
+        self.counter_label = label("", HINT, 9)
+        lay.addLayout(hbox(head("Nội dung"), "stretch", self.counter_label,
+                           *self._search_buttons(lambda: self.content_text), margins=(0, 4, 0, 0)))
         self.content_text = self._text_edit()
         lay.addWidget(self.content_text, 1)
         self.content_text.textChanged.connect(self._count_timer.start)
         self.chap_title_entry.textEdited.connect(lambda _t: self._count_timer.start())
-        lay.addWidget(button("Lưu chương vào thư viện", self.save_chapter, ACCENT, bold=True))
+        save = button("Lưu chương", self.save_chapter, "primary")
+        lay.addLayout(hbox("stretch", save))
+        with_keycap(save, "Ctrl S")
 
     def build_right(self, lay):
-        lay.addWidget(label("02   Nguồn & phân chương", "#f4ede1", 14, True))
-        lay.addWidget(label("Mở bản dịch, chọn nội dung hoặc tách thành nhiều chương.", MUTED, 10))
-        grid = QGridLayout()
-        for index, (text, slot, primary) in enumerate((
-                ("Mở file JSON", self.pick_json, False), ("Phân chương tự động", self.open_split_chapters_dialog, True),
-                ("← Chuyển toàn bộ", self.process_json, False), ("← Chuyển phần chọn", self.move_selected_text, False))):
-            grid.addWidget(button(text, slot, ACCENT if primary else "#2f2a23", bold=True), index // 2, index % 2)
-        lay.addLayout(grid)
-        self.temp_status = label("Chưa mở nguồn · Chọn file JSON để bắt đầu", MUTED, 9, wrap=True)
+        lay.addWidget(label("Nguồn & phân chương", TEXT, 13, True))
+        lay.addLayout(hbox(button("Mở file JSON", self.pick_json, ic="file-json"),
+                           button("Phân chương tự động", self.open_split_chapters_dialog, ic="scissors"), "stretch",
+                           spacing=8))
+        lay.addLayout(hbox(button("Chuyển toàn bộ", self.process_json, ic="arrow-left",
+                                  tip="Đưa cả nguồn sang ô Nội dung bên trái"),
+                           button("Chuyển phần chọn", self.move_selected_text, ic="text-select",
+                                  tip="Cắt đoạn bôi đen ở Nguồn sang ô Nội dung"), "stretch", spacing=8))
+        self.temp_status = label("Chưa mở nguồn · chọn file JSON để bắt đầu", HINT, 9, wrap=True)
         lay.addWidget(self.temp_status)
-        lay.addLayout(hbox(head("NGUỒN"), *self._search_buttons(lambda: self.temp_text), "stretch"))
+        lay.addLayout(hbox(head("Nguồn"), "stretch", *self._search_buttons(lambda: self.temp_text),
+                           margins=(0, 4, 0, 0)))
         self.temp_text = self._text_edit()
         lay.addWidget(self.temp_text, 1)
 
     def _search_buttons(self, target):
         """Nút Tìm / Thay hiện sẵn cho một ô văn bản (cùng chức năng Ctrl+F / Ctrl+H)."""
-        return (button("🔍 Tìm", lambda: self.show_search(target()), small=True),
-                button("↪ Thay", lambda: self.show_search(target(), replace=True), small=True))
+        return (button("", lambda: self.show_search(target()), "ghost", ic="search", small=True, tip="Tìm (Ctrl+F)"),
+                button("", lambda: self.show_search(target(), replace=True), "ghost", ic="replace", small=True,
+                       tip="Thay (Ctrl+H)"))
 
     def _on_focus_changed(self, _old, new):
         if new in (getattr(self, "temp_text", None), getattr(self, "content_text", None)):
@@ -311,7 +328,7 @@ class EditorWindow(QWidget):
     def update_counter(self):
         dirty = self.is_dirty()
         set_label(self.counter_label, ec.chapter_counter_text(raw_text(self.content_text), dirty),
-                  "#e8c27a" if dirty else "#8a7f70")
+                  WARN if dirty else HINT)
 
     def _catalog_or_error(self, parent=None):
         """Đọc chặt cho mọi thao tác sẽ ghi list.json. None nếu lỗi."""
@@ -377,7 +394,7 @@ class EditorWindow(QWidget):
     def delete_story(self):
         story_value = self.story_combo.value()
         if not self.story_combo.is_valid():
-            warn(self, "Chú ý", "Vui lòng chọn truyện trong danh sách!")
+            warn(self, "Chú ý", "Vui lòng chọn truyện trong danh sách")
             return
         story_slug, story_title = ec.split_option(story_value)
         if not ask_yes_no(self, "Xóa truyện", f"Xóa truyện {story_title} cùng toàn bộ chương đã lưu?\n\n"
@@ -402,16 +419,16 @@ class EditorWindow(QWidget):
         if cleanup_warning:
             warn(self, "Đã xóa truyện", cleanup_warning)
         else:
-            self.flash(f"🗑 Đã xóa truyện: {story_title}")
+            self.flash(f"Đã xóa truyện: {story_title}")
 
     def delete_chapter(self):
         story_value = self.story_combo.value()
         chap_value = self.chap_select_combo.currentText().strip()
         if not self.story_combo.is_valid():
-            warn(self, "Chú ý", "Vui lòng chọn truyện trong danh sách!")
+            warn(self, "Chú ý", "Vui lòng chọn truyện trong danh sách")
             return
         if not chap_value:
-            warn(self, "Chú ý", "Vui lòng chọn chương muốn xóa!")
+            warn(self, "Chú ý", "Vui lòng chọn chương muốn xóa")
             return
         story_slug = ec.split_option(story_value)[0]
         chap_slug = chap_value.split("|", 1)[0].strip()
@@ -436,7 +453,7 @@ class EditorWindow(QWidget):
         if cleanup_warning:
             warn(self, "Đã xóa chương", cleanup_warning)
         else:
-            self.flash(f"🗑 Đã xóa chương: {chap_value}")
+            self.flash(f"Đã xóa chương: {chap_value}")
 
     def load_chapter_for_edit(self):
         if not self.confirm_discard("mở chương khác"):
@@ -444,10 +461,10 @@ class EditorWindow(QWidget):
         story_value = self.story_combo.value()
         chap_value = self.chap_select_combo.currentText().strip()
         if not story_value:
-            warn(self, "Chú ý", "Vui lòng chọn Truyện trước!")
+            warn(self, "Chú ý", "Vui lòng chọn Truyện trước")
             return
         if not chap_value:
-            warn(self, "Chú ý", "Vui lòng chọn Chương muốn sửa!")
+            warn(self, "Chú ý", "Vui lòng chọn Chương muốn sửa")
             return
         story_slug = ec.split_option(story_value)[0]
         chap_slug = chap_value.split("|", 1)[0].strip()
@@ -461,7 +478,7 @@ class EditorWindow(QWidget):
         self.content_text.setPlainText("\n\n".join(paragraphs))   # setPlainText xoá lịch sử hoàn tác
         self._loaded_chapter = (story_slug, chap_slug)
         self.mark_clean()
-        self.flash(f"📖 Đang sửa chương {chap_value} — Ctrl+S để lưu đè.", "info")
+        self.flash(f"Đang sửa chương {chap_value} — Ctrl+S để lưu đè.", "info")
 
     def add_new_story(self):
         default_title = (self.loaded_json or {}).get("title", "")
@@ -469,13 +486,13 @@ class EditorWindow(QWidget):
         dlg.setWindowTitle("Thêm Truyện Mới")
         restore_geometry(dlg, "editor_add_story_dialog", 480, 170)
         lay = QVBoxLayout(dlg)
-        lay.addWidget(label("➕ Thêm Truyện Mới", "#f4ede1", 11, True))
+        lay.addWidget(label("Thêm Truyện Mới", TEXT, 11, True))
         lay.addWidget(label("Tên hiển thị của truyện:", MUTED, 9))
         entry = LineEdit(default_title)
         entry.selectAll()
         lay.addWidget(entry)
         lay.addWidget(label("ID sẽ được tạo tự động.", HINT, 9))
-        lay.addLayout(hbox("stretch", button("✅ Tạo Truyện", dlg.accept, ACCENT, bold=True), button("Hủy", dlg.reject)))
+        lay.addLayout(hbox("stretch", button("Tạo Truyện", dlg.accept, "primary"), button("Hủy", dlg.reject)))
         entry.returnPressed.connect(dlg.accept)
         accepted = dlg.exec() == QDialog.Accepted
         save_geometry(dlg, "editor_add_story_dialog")
@@ -491,7 +508,7 @@ class EditorWindow(QWidget):
             error(self, "Lỗi", f"Không thể lưu list.json:\n{exc}")
             return
         self.load_story_list()
-        self.flash(f"➕ Đã tạo truyện {slug} | {title}  (thư mục library/{slug})")
+        self.flash(f"Đã tạo truyện {slug} | {title}  (thư mục library/{slug})")
         new_item = f"{slug} | {title}"
         if new_item in self.story_options:
             self.story_combo.setText(new_item)
@@ -509,10 +526,10 @@ class EditorWindow(QWidget):
         chap_title = self.chap_title_entry.text().strip() or "Oneshot"
         content = raw_text(self.content_text).strip()
         if not story_value:
-            warn(self, "Chú ý", "Vui lòng chọn Truyện!")
+            warn(self, "Chú ý", "Vui lòng chọn Truyện")
             return False
         if not content:
-            warn(self, "Chú ý", "Nội dung chương không được để trống!")
+            warn(self, "Chú ý", "Nội dung chương không được để trống")
             return False
         story_slug, story_title = ec.split_option(story_value)
         catalog = self._catalog_or_error()
@@ -538,7 +555,7 @@ class EditorWindow(QWidget):
         self.content_text.clear()
         self._loaded_chapter = None
         self.mark_clean()
-        self.flash(f"✅ Đã lưu chương {chap_slug} · {chap_title} ({len(paragraphs)} đoạn)")
+        self.flash(f"Đã lưu chương {chap_slug} · {chap_title} ({len(paragraphs)} đoạn)")
         return True
 
     # ── nguồn ──
@@ -630,7 +647,8 @@ class EditorWindow(QWidget):
         bar = self.find_bar
         bar.set_edit(target)
         is_source = target is self.temp_text
-        bar.where.setText("🔍 Nguồn:" if is_source else "🔍 Chương:")
+        bar.where.setText("Nguồn" if is_source else "Chương")
+        bar.where.setStyleSheet(f"color: {TEXT2}; font-size: 9pt; font-weight: 500;")
         bar.select_above_btn.setVisible(is_source)
         if replace:
             bar.replace_row.show()
@@ -690,7 +708,7 @@ class EditorWindow(QWidget):
         cursor.select(QTextCursor.Document)
         cursor.insertText(new_text)   # một bước Ctrl+Z
         self.find_bar.refresh()
-        self.flash(f"↪ Đã thay {count} chỗ trong {'Nguồn' if edit is self.temp_text else 'Chương'} (Ctrl+Z để hoàn tác).")
+        self.flash(f"Đã thay {count} chỗ trong {'Nguồn' if edit is self.temp_text else 'Chương'} (Ctrl+Z để hoàn tác).")
 
     def select_above_match(self):
         """Bôi đen từ đầu Nguồn tới trước kết quả đang xem."""
@@ -707,7 +725,7 @@ class EditorWindow(QWidget):
     def replace_in_whole_story(self):
         """Thay trong mọi chương đã lưu của truyện đang chọn (có sao lưu)."""
         if not self.story_combo.is_valid():
-            warn(self, "Chọn truyện", "Chọn truyện ở ô TRUYỆN bên trái trước.")
+            warn(self, "Chọn truyện", "Chọn truyện ở ô Truyện bên trái trước")
             return
         story_slug, story_title = ec.split_option(self.story_combo.value())
         try:
@@ -759,13 +777,13 @@ class EditorWindow(QWidget):
         current = self.chap_select_combo.currentText().split("|", 1)[0].strip() or None
         self._refresh_chap_select(story_slug, catalog, current)
         self.find_bar.refresh()
-        self.flash(f"↪ Đã thay {result['total']} chỗ trong {len(result['chapters'])} chương · sao lưu: {result['backup']}")
+        self.flash(f"Đã thay {result['total']} chỗ trong {len(result['chapters'])} chương · sao lưu: {result['backup']}")
 
     # ── phân chương ──
 
     def open_split_chapters_dialog(self):
         if not raw_text(self.temp_text).strip():
-            warn(self, "Chú ý", "Cửa sổ bên phải đang trống. Hãy load file JSON trước!")
+            warn(self, "Chú ý", "Cửa sổ bên phải đang trống. Hãy load file JSON trước")
             return
         SplitDialog(self).exec()
 
@@ -775,10 +793,10 @@ class EditorWindow(QWidget):
             warn(dlg, "Chọn truyện", "Hãy chọn một truyện trong danh sách gợi ý trước khi lưu.")
             return False
         if not story_value:
-            warn(dlg, "Chú ý", "Vui lòng chọn Truyện!")
+            warn(dlg, "Chú ý", "Vui lòng chọn Truyện")
             return False
         if not chapters:
-            warn(dlg, "Chú ý", "Không có chương nào để lưu!")
+            warn(dlg, "Chú ý", "Không có chương nào để lưu")
             return False
         story_slug, story_title = ec.split_option(story_value)
         empty = [ch for ch in chapters if not ch["paragraphs"]]
@@ -805,7 +823,7 @@ class EditorWindow(QWidget):
             return False
         if saved_ids:
             self._sync_saved_chapters(story_slug, catalog, saved_ids[-1])
-        self.flash(f"✅ Đã lưu {len(saved_ids)} chương vào truyện '{story_title}'")
+        self.flash(f"Đã lưu {len(saved_ids)} chương vào truyện '{story_title}'")
         return True
 
     # ── đóng ──
@@ -823,12 +841,12 @@ class EditorWindow(QWidget):
 
 
 class SplitDialog(QDialog):
-    """🔪 Phân chương tự động: chọn/gộp mẫu tiêu đề, xem & sửa tên, tách/gộp mốc, lưu."""
+    """Phân chương tự động: chọn/gộp mẫu tiêu đề, xem & sửa tên, tách/gộp mốc, lưu."""
 
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        self.setWindowTitle("🔪 Phân Chương Tự Động")
+        self.setWindowTitle("Phân Chương Tự Động")
         self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         restore_geometry(self, "editor_split_dialog", 900, 700)
         self.setMinimumSize(700, 560)
@@ -840,28 +858,31 @@ class SplitDialog(QDialog):
 
     def _build(self):
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 10, 14, 10)
-        lay.addWidget(label("🔪 Phân Chương Tự Động", "#f4ede1", 12, True))
-        lay.addWidget(head("BƯỚC 1 — Chọn pattern nhận diện header chương:"))
+        lay.setContentsMargins(20, 16, 20, 16)
+        lay.setSpacing(8)
+        lay.addWidget(label("Phân chương tự động", TEXT, 13, True))
+        lay.addSpacing(4)
+        lay.addWidget(head("1  Mẫu nhận tiêu đề chương"))
         self.pattern_combo = QComboBox()
         self.pattern_combo.addItems([n for n, _ in self.patterns])
         self.pattern_combo.setMinimumWidth(220)
         self.regex_entry = LineEdit(self.patterns[0][1])
-        self.regex_entry.setStyleSheet("font-family: Consolas; font-size: 9pt;")
+        self.regex_entry.setStyleSheet(mono_css(9, TEXT))
         lay.addLayout(hbox(self.pattern_combo, (self.regex_entry, 1),
-                           button("➕ Gộp", self.combine_selected_pattern, "#5c4a73", small=True),
-                           button("💾 Lưu pattern", self.save_custom_pattern, "#3a332c", small=True)))
-        self.match_label = label("Chọn pattern rồi bấm ➕ Gộp để quét cùng lúc nhiều kiểu tiêu đề chương.", "#8a7f70", 9)
+                           button("Gộp", self.combine_selected_pattern, "quiet", small=True),
+                           button("Lưu pattern", self.save_custom_pattern, "quiet", small=True)))
+        self.match_label = label("Chọn mẫu rồi bấm Gộp để quét cùng lúc nhiều kiểu tiêu đề chương", HINT, 9)
         lay.addWidget(self.match_label)
         self.pattern_combo.activated.connect(lambda i: self.regex_entry.setText(self.patterns[i][1]))
         self.regex_entry.returnPressed.connect(self.run_detect)
 
-        self.count_label = head("BƯỚC 2 — Xem & chỉnh sửa tên chương:")
+        self.count_label = head("2  Xem và sửa tên chương")
         lay.addLayout(hbox(self.count_label, "stretch",
-                           button("Xóa mốc (gộp vào chương trước)", self.remove_boundary, "#3a2420", fg="#f0a99f", small=True),
-                           button("🔍 Phân tích lại", self.run_detect, "#6a5683", small=True, bold=True), margins=(0, 8, 0, 0)))
+                           button("Xóa mốc", self.remove_boundary, small=True,
+                                  tip="Gộp chương đang chọn vào chương trước nó"),
+                           button("Phân tích lại", self.run_detect, ic="refresh", small=True), margins=(0, 8, 0, 0)))
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["#", "ID", "Tên chương (bấm đúp để sửa)", "Đoạn"])
+        self.table.setHorizontalHeaderLabels(["#", "Mã", "Tên chương (bấm đúp để sửa)", "Đoạn"])
         self.table.verticalHeader().hide()
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -871,28 +892,28 @@ class SplitDialog(QDialog):
         header.setSectionResizeMode(2, QHeaderView.Stretch)
         for col, width in ((0, 46), (1, 80), (3, 64)):
             self.table.setColumnWidth(col, width)
-        self.table.setStyleSheet(f"QTableWidget {{ background: {PANEL}; alternate-background-color: #221e19; "
-                                 f"selection-background-color: #5a4320; gridline-color: {BG}; }}")
+        self.table.setShowGrid(False)
         self.table.currentCellChanged.connect(lambda row, _c, _pr, _pc: self.show_preview(row if row >= 0 else None))
         self.table.itemChanged.connect(self._on_item_changed)
         lay.addWidget(self.table, 3)
 
-        self.preview_label = head("XEM TRƯỚC — chọn một dòng ở bảng")
-        self.split_btn = button("✂ Tách chương tại đoạn có con trỏ", self.split_at_cursor, ACCENT, small=True, bold=True)
+        self.preview_label = head("Xem trước · chọn một dòng ở bảng")
+        self.split_btn = button("Tách chương tại đoạn có con trỏ", self.split_at_cursor, ic="scissors", small=True)
         self.split_btn.setEnabled(False)
         lay.addLayout(hbox(self.preview_label, "stretch", self.split_btn, margins=(0, 6, 0, 0)))
         self.preview = PlainTextEdit()
         self.preview.setReadOnly(True)
-        self.preview.setStyleSheet(f"QPlainTextEdit {{ background: {BG}; color: #d6cebf; font-size: 10pt; }}")
+        self.preview.setStyleSheet("QPlainTextEdit { color: #d4d4d4; font-size: 10pt; padding: 8px 12px; }")
         self.preview.cursorPositionChanged.connect(self._highlight_paragraph)
         lay.addWidget(self.preview, 2)
 
-        lay.addWidget(head("BƯỚC 3 — Chọn truyện để lưu:"))
+        lay.addSpacing(4)
+        lay.addWidget(head("3  Truyện để lưu"))
         self.story = StoryPicker(self.app.story_options)
         if self.app.story_combo.is_valid():
             self.story.setText(self.app.story_combo.value())
         self.story.picked.connect(lambda _t: self.change_story())
-        self.save_btn = button("💾 Lưu tất cả (0 chương)", self.save_all, "#6a5683", bold=True)
+        self.save_btn = button("Lưu tất cả (0 chương)", self.save_all, "primary")
         lay.addLayout(story_picker_row(self.story))
         lay.addLayout(hbox("stretch", self.save_btn, button("Hủy", self.reject), margins=(0, 6, 0, 0)))
 
@@ -939,7 +960,7 @@ class SplitDialog(QDialog):
     def run_detect(self):
         rx = self.regex_entry.text().strip()
         if not rx:
-            warn(self, "Chú ý", "Vui lòng nhập regex pattern!")
+            warn(self, "Chú ý", "Vui lòng nhập regex pattern")
             return
         try:
             re.compile(rx, re.IGNORECASE)
@@ -956,15 +977,15 @@ class SplitDialog(QDialog):
             set_label(self.match_label, "Khớp:  " + "  ·  ".join(f"{self.pattern_label(p)}: {n}" for p, n in counts.items()),
                       GOLD)
         else:
-            set_label(self.match_label, "Chọn pattern rồi bấm ➕ Gộp để quét cùng lúc nhiều kiểu tiêu đề chương.", "#8a7f70")
+            set_label(self.match_label, "Chọn pattern rồi bấm Gộp để quét cùng lúc nhiều kiểu tiêu đề chương.", HINT)
         self.build_table()
         self.show_preview(None)
 
     def build_table(self, select=None):
         n = len(self.chapters)
-        set_label(self.count_label, f"BƯỚC 2 — Xem & chỉnh sửa ({n} chương phát hiện):" if n else
-                  "BƯỚC 2 — Không phát hiện được chương nào với pattern này.", GOLD if n else ERROR)
-        self.save_btn.setText(f"💾 Lưu tất cả ({n} chương)")
+        set_label(self.count_label, f"2  Xem và sửa tên chương · {n} chương" if n else
+                  "2  Không nhận ra chương nào với mẫu này", TEXT2 if n else ERROR)
+        self.save_btn.setText(f"Lưu tất cả ({n} chương)")
         self.table.blockSignals(True)
         self.table.setRowCount(n)
         for i, chap in enumerate(self.chapters):
@@ -991,13 +1012,13 @@ class SplitDialog(QDialog):
 
     def _update_preview_label(self):
         chap = self.chapters[self.preview_index]
-        self.preview_label.setText(f"XEM TRƯỚC #{self.preview_index + 1} · {chap['id']} · {chap['title'][:40]}")
+        self.preview_label.setText(f"Xem trước #{self.preview_index + 1} · {chap['id']} · {chap['title'][:40]}")
 
     def show_preview(self, index):
         if index is None or not 0 <= index < len(self.chapters):
             self.preview_index = None
             self.preview.clear()
-            self.preview_label.setText("XEM TRƯỚC — chọn một dòng ở bảng")
+            self.preview_label.setText("Xem trước · chọn một dòng ở bảng")
             self.split_btn.setEnabled(False)
             return
         self.preview_index = index
@@ -1011,7 +1032,7 @@ class SplitDialog(QDialog):
         sel = QTextEdit.ExtraSelection()
         sel.cursor = self.preview.textCursor()
         sel.cursor.clearSelection()
-        sel.format.setBackground(QColor("#3a2f1f"))
+        sel.format.setBackground(QColor(HOVER))
         sel.format.setProperty(QTextFormat.FullWidthSelection, True)
         self.preview.setExtraSelections([sel])
 
@@ -1065,8 +1086,7 @@ class SplitDialog(QDialog):
 
 def main():
     app = QApplication(sys.argv)
-    app.setFont(QFont("Segoe UI", 10))
-    app.setStyleSheet(STYLE)
+    apply_theme(app, "SyndoriaMiku.StoryEditor")
     window = EditorWindow()
     window.show()
     sys.exit(app.exec())
