@@ -89,13 +89,37 @@ def compile_name_source_pattern(names):
     return re.compile('|'.join(map(re.escape, keys))) if keys else None
 
 
-def substitute_names(line, names, pattern=None):
+def compile_longer_name_pattern(names, extra):
+    """Regex of known names longer than the cfg keys (mined names.json).
+
+    A short cfg key must not be substituted when one of these starts at the
+    same position: that would replace only the prefix of a longer name and let
+    the API translate the rest into a hybrid (tô Vãn Tình).
+    """
+    known = set(names or ())
+    keys = sorted({k for k in (extra or ()) if k and k not in known}, key=lambda k: (-len(k), k))
+    return re.compile('|'.join(map(re.escape, keys))) if keys else None
+
+
+def substitute_names(line, names, pattern=None, longer_pattern=None):
     """Replace Chinese names in one pass, padding them so the API keeps word
-    boundaries. Extra spaces are removed by fix_name_spacing afterwards."""
+    boundaries. Extra spaces are removed by fix_name_spacing afterwards.
+
+    ``longer_pattern`` (from :func:`compile_longer_name_pattern`) protects a
+    known longer name from being replaced by a shorter prefix.
+    """
     pattern = pattern if pattern is not None else compile_name_source_pattern(names)
     if pattern is None:
         return line
-    return pattern.sub(lambda match: f' {names[match.group()]} ', line)
+
+    def replace(match):
+        if longer_pattern is not None:
+            longer = longer_pattern.match(line, match.start())
+            if longer is not None and longer.end() > match.end():
+                return match.group(0)
+        return f' {names[match.group()]} '
+
+    return pattern.sub(replace, line)
 
 
 def compile_name_loose_pattern(vi_names):

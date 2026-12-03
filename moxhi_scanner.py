@@ -584,7 +584,7 @@ def merge_candidates(bert, moxhi):
         for signal in c.get('signals', []) + [AGREE]:
             if signal not in entry['signals']:
                 entry['signals'].append(signal)
-    merged = trim_edges(list(out.values()))
+    merged = [c for c in trim_edges(list(out.values())) if len(c['cn']) >= 2]
     return sorted(merged, key=lambda v: (-(AGREE in v['signals']), -v['count'], -v['confidence'], v['cn']))
 
 

@@ -30,7 +30,6 @@ LOAD_LOCK = threading.RLock()
 # cột "Điểm" và bộ lọc sẵn có trong dialog đóng vai trò van chính xác.
 NAME_RE = re.compile(r'(?=.*[\u3400-\u9fff])[\u3400-\u9fffA-Za-z0-9·]{1,40}\Z')
 MIN_SCORE = 0.55
-SINGLE_CHAR_SCORE = 0.90
 
 
 def is_name_shape(name):
@@ -38,10 +37,14 @@ def is_name_shape(name):
 
 
 def keep_candidate(name, score):
-    """Giữ tên đúng dạng và đủ điểm; tên 1 chữ cần điểm cao hơn."""
-    if not is_name_shape(name):
+    """Giữ tên đúng dạng, đủ điểm và từ 2 chữ trở lên.
+
+    Tên 1 chữ quá dễ nhầm với một chữ thường trong câu, nên không bao giờ là
+    ứng viên quét tên.
+    """
+    if len(name) < 2 or not is_name_shape(name):
         return False
-    return score >= (SINGLE_CHAR_SCORE if len(name) == 1 else MIN_SCORE)
+    return score >= MIN_SCORE
 
 
 def saved_spans(text, names):

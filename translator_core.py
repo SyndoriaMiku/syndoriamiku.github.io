@@ -14,7 +14,8 @@ import unicodedata
 
 
 from name_glossary import (update_name_cfg, compile_name_source_pattern, compile_name_loose_pattern,
-                           substitute_names, fix_name_spacing, normalize_entries)
+                           compile_longer_name_pattern, substitute_names, fix_name_spacing,
+                           normalize_entries)
 import library_store as store
 from library_store import read_catalog, write_catalog
 
@@ -407,9 +408,52 @@ def is_sure_candidate(c):
             or any('Từ điển' in s or 'cùng thấy' in s for s in c.get('signals', [])))
 
 
+_INVALID_NEXT = set(_hv.INVALID_NAME_CHARS) | set(
+    "的了着是在有和与也都就又便却这那他她它我你们吗呢吧啊呀嘛哦哈嗯")
+
+
+def longer_name_matches(name, pool):
+    """Tên dài hơn trong ``pool`` có chứa ``name`` (để cảnh báo trước khi thêm)."""
+    name = (name or "").strip()
+    if len(name) < 2:
+        return []
+    return sorted({n for n in pool if n and len(n) > len(name) and name in n},
+                  key=lambda n: (-len(n), n))
+
+
+def name_extensions_in_text(name, text, max_extra=2):
+    """Chuỗi dài hơn bắt đầu bằng ``name``, nối tiếp bằng chữ Hán có thể thuộc tên.
+
+    Chỉ dùng để cảnh báo, không đổi bản dịch. Dừng ở động từ/hư từ: "苏晚情"
+    được nêu, "苏晚说道" thì không.
+    """
+    name = (name or "").strip()
+    if len(name) < 2 or not text:
+        return []
+    found = set()
+    start = 0
+    while True:
+        index = text.find(name, start)
+        if index < 0:
+            break
+        end = index + len(name)
+        extra = ""
+        while end < len(text) and len(extra) < max_extra:
+            char = text[end]
+            if not ("\u3400" <= char <= "\u9fff") or char in _INVALID_NEXT:
+                break
+            extra += char
+            end += 1
+        if extra:
+            found.add(name + extra)
+        start = index + len(name)
+    return sorted(found, key=lambda n: (-len(n), n))
+
+
 def candidate_rank(c):
     import math
-    return c['confidence'] * (1 + math.log2(c['count']))
+    boost = 1.15 if 2 <= len(c['cn']) <= 3 else 1.0
+    return c['confidence'] * (1 + math.log2(c['count'])) * boost
 
 
 def parse_ranges(text):
@@ -537,7 +581,10 @@ class TranslatorCore:
         lines = [l.strip() for l in content.split("\n") if l.strip()]
         name_dict = self.effective_names(temp_names or {})
         source_pattern = compile_name_source_pattern(name_dict)
-        processed_lines = [(line, substitute_names(line, name_dict, source_pattern)) for line in lines]
+        # Tên dài đã biết (names.json) chặn việc thay tiền tố 2 chữ vào giữa nó.
+        longer_pattern = compile_longer_name_pattern(name_dict, self.scan_dictionary())
+        processed_lines = [(line, substitute_names(line, name_dict, source_pattern, longer_pattern))
+                           for line in lines]
 
         chunks = split_translation(processed_lines)
         vi_names = list(name_dict.values())
@@ -656,6 +703,8 @@ class TranslatorCore:
         for item in results:
             item['suggested_vi'] = ''
             item.setdefault('moxhi_vi', '')
+        # Xếp hạng ưu tiên tên 2–3 chữ để chúng không bị cắt bởi max_results.
+        results.sort(key=candidate_rank, reverse=True)
         return results[:max_results]
 
     def _fill_name_suggestions_from_api(self, candidates):

@@ -145,5 +145,56 @@ class TranslateStoryTest(unittest.TestCase):
         self.assertEqual(tc.temp_names, {})
 
 
+class TranslateNameBoundaryTest(unittest.TestCase):
+    """A known longer name in names.json prevents a 2-char prefix substitution."""
+
+    def make(self, dictionary):
+        class Dummy(core.TranslatorCore):
+            def effective_names(self, temp_names=None):
+                return {"苏晚": "Tô Vãn"}
+
+            def scan_dictionary(self):
+                return dict(dictionary)
+
+            def translate_lines(self, lines, cancel):
+                return list(lines)
+
+        return Dummy()
+
+    def test_known_longer_name_blocks_prefix_substitution(self):
+        cn, vi, _total = self.make({"苏晚情": "PER"}).translate_story("苏晚情说道", threading.Event())
+        self.assertEqual(cn, ["苏晚情说道"])
+        self.assertEqual(vi, ["苏晚情说道"])
+
+    def test_unknown_longer_name_keeps_the_old_partial_replace(self):
+        # Option 2 only helps names already in the mined dictionary.
+        _cn, vi, _total = self.make({}).translate_story("苏晚情说道", threading.Event())
+        self.assertEqual(vi, ["Tô Vãn 情说道"])
+
+
+class LongerNameGuardTest(unittest.TestCase):
+    """Warn when a short name is a fragment of a longer name."""
+
+    def test_known_longer_names_containing_the_candidate(self):
+        self.assertEqual(
+            core.longer_name_matches("苏晚", {"苏晚", "苏晚情", "苏晚晴", "慕容雪"}),
+            ["苏晚情", "苏晚晴"])
+
+    def test_single_character_is_not_checked(self):
+        self.assertEqual(core.longer_name_matches("苏", {"苏晚"}), [])
+
+    def test_text_extension_stops_at_a_verb(self):
+        text = "苏晚情说道。苏晚笑了。苏晚晴。"
+        self.assertEqual(core.name_extensions_in_text("苏晚", text), ["苏晚情", "苏晚晴"])
+
+    def test_no_extension_without_a_following_cjk(self):
+        self.assertEqual(core.name_extensions_in_text("苏晚", "苏晚。"), [])
+
+    def test_two_to_three_character_names_rank_higher_at_equal_stats(self):
+        short = {"cn": "苏晚", "confidence": 0.9, "count": 2}
+        long = {"cn": "苏晚晴啊", "confidence": 0.9, "count": 2}
+        self.assertGreater(core.candidate_rank(short), core.candidate_rank(long))
+
+
 if __name__ == "__main__":
     unittest.main()

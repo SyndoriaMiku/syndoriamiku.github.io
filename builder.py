@@ -1149,6 +1149,27 @@ class ScanNamesDialog(QDialog):
         self.vi_entry.selectAll()
         set_label(self.status, f"Đã copy chữ Hán: {self.current}", OK_GREEN)
 
+    def _confirm_short_name(self, entries):
+        """Cảnh báo khi tên sắp thêm là một phần của tên dài hơn."""
+        pool = {c["cn"] for c in self.candidates}
+        pool |= set(self.app.load_name_config())
+        pool |= set(self.app.temp_names)
+        pool |= set(self.app.scan_dictionary())
+        lines = []
+        for cn, _vi in entries:
+            longer = set(core.longer_name_matches(cn, pool))
+            longer.update(core.name_extensions_in_text(cn, self.source_text))
+            if longer:
+                shown = ", ".join(sorted(longer, key=lambda n: (-len(n), n))[:6])
+                lines.append(f"{cn}  ⊂  {shown}")
+        if not lines:
+            return True
+        return ask_yes_no(
+            self, "Tên ngắn nằm trong tên dài hơn",
+            "Các tên sắp thêm là một phần của tên dài hơn:\n\n" + "\n".join(lines[:8]) +
+            "\n\nVẫn thêm tên ngắn? (Thêm tên dài sẽ tránh bị cắt cụm khi dịch.)",
+            default_no=True, warning=True)
+
     def add_current(self):
         cn = self.current
         if not cn:
@@ -1156,6 +1177,8 @@ class ScanNamesDialog(QDialog):
         vi_text = self.edited[cn].strip()
         if not vi_text:
             warn(self, "Chú ý", "Vui lòng nhập tên tiếng Việt")
+            return
+        if not self._confirm_short_name([(cn, vi_text)]):
             return
         temporary = self.temp_box.isChecked()
         if self.app.add_names([(cn, vi_text)], temporary, parent=self):
@@ -1197,6 +1220,11 @@ class ScanNamesDialog(QDialog):
         if not cn or not vi:
             warn(self, "Chú ý", "Nhập cả chữ Hán và tên tiếng Việt.")
             return
+        if len(cn) < 2:
+            warn(self, "Chú ý", "Tên 1 chữ dễ nhầm với chữ thường; hãy nhập tên từ 2 chữ trở lên.")
+            return
+        if not self._confirm_short_name([(cn, vi)]):
+            return
         temporary = self.temp_box.isChecked()
         if self.app.add_names([(cn, vi)], temporary, parent=self):
             if cn in self.by_cn and cn not in self.ignored:
@@ -1232,6 +1260,8 @@ class ScanNamesDialog(QDialog):
         missing = sum(1 for cn in self.selected if cn not in self.ignored and not self.edited[cn].strip())
         if not entries:
             warn(self, "Chú ý", "Chưa chọn tên nào có bản dịch tiếng Việt.")
+            return
+        if not self._confirm_short_name(entries):
             return
         temporary = self.temp_box.isChecked()
         if not self.app.add_names(entries, temporary, parent=self):
@@ -1673,6 +1703,11 @@ class TranslatorWindow(QWidget, core.TranslatorCore):
 
     def add_names(self, entries, temporary, parent=None):
         """Thêm vào name tạm hoặc name.cfg tuỳ lựa chọn của người dùng."""
+        entries = [(cn, vi) for cn, vi in entries if len(cn.strip()) >= 2]
+        if not entries:
+            warn(parent or self, "Chú ý",
+                 "Tên 1 chữ dễ nhầm với chữ thường; hãy dùng tên từ 2 chữ trở lên.")
+            return False
         if temporary:
             return self.add_temp_names(entries, parent=parent)
         try:

@@ -59,6 +59,10 @@ class TrimMergeTest(unittest.TestCase):
         self.assertEqual(sorted(c['cn'] for c in out), ['内门弟子', '太浩宗'])
         self.assertEqual(next(c for c in out if c['cn'] == '太浩宗')['count'], 42)
 
+    def test_merge_drops_single_character_names(self):
+        out = m.merge_candidates([cand('赵', 9, 0.99)], [cand('李', 9, 0.99), cand('韩立', 5, 0.99)])
+        self.assertEqual({c['cn'] for c in out}, {'韩立'})
+
     def test_merge_agreement_first(self):
         bert = [cand('韩立', 5, 0.99, signal='BERT'), cand('平常', 6, 0.7, signal='BERT')]
         moxhi = [cand('韩立', 5, 0.97, signal='Moxhi', moxhi_vi='Hàn Lập'),

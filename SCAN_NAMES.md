@@ -1,8 +1,10 @@
 # Scan Names — CUDA NER
 
-Both builders now use `gpu_name_scanner.py` for recognition, and
-`name_suggestions.py` for API suggestions. The previous rule scanner remains
-in `name_scanner.py` but is not the default.
+Recognition is local. The default engine is **MoxhiMT-30-Tag**
+(`moxhi_scanner.py`, numpy or torch backend); BERT (`gpu_name_scanner.py`) is an
+optional fallback and also provides the shared span helpers. `translator_core.py`
+owns the config and suggestion flow; `name_suggestions.py` is the API fallback.
+The old jieba rule scanner was removed together with its dependency.
 
 ## Install (Python 3.10, NVIDIA)
 
@@ -99,7 +101,8 @@ Counts represent detected, deduplicated occurrences. Overlapping token windows
 avoid truncating novels.
 
 The candidate filter is recall-first: a name survives down to 55% confidence
-(a one-character name needs 90%), may contain digits or Latin letters, and two
+(single-character names are never candidates: too easy to confuse with an
+ordinary character), may contain digits or Latin letters, and two
 spans separated only by a middle dot are joined. A candidate is dropped only
 when the occurrence itself sits inside a saved name, so a shorter name that
 also appears on its own is still reported. Overlapping spans of different

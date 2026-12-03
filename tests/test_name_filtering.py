@@ -44,8 +44,9 @@ class KeepCandidateTest(unittest.TestCase):
     def test_very_low_score_is_dropped(self):
         self.assertFalse(scanner.keep_candidate("慕容雪", 0.30))
 
-    def test_single_char_needs_high_confidence(self):
-        self.assertTrue(scanner.keep_candidate("赵", 0.95))
+    def test_single_char_names_are_never_candidates(self):
+        # One-character names are too easy to confuse with an ordinary word.
+        self.assertFalse(scanner.keep_candidate("赵", 0.99))
         self.assertFalse(scanner.keep_candidate("赵", 0.70))
 
     def test_bad_shape_is_dropped_whatever_the_score(self):
