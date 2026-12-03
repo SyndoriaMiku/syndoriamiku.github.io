@@ -1,5 +1,4 @@
-# Dùng cho builder.py (Scan Names). Bản exe chỉ cần numpy + sentencepiece (xem SCAN_NAMES.md).
-jieba==0.42.1
+# Dùng cho Scan Names: MoxhiMT-30-Tag là mặc định (numpy + sentencepiece); BERT là fallback tuỳ chọn.
 numpy==1.26.4      # moxhi_numpy.py (bản exe chạy Moxhi không cần torch)
 transformers==4.57.6
 torch==2.8.0

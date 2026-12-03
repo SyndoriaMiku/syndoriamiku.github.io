@@ -7,11 +7,20 @@ on:
 jobs:
   python:
     runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      STV_NER_PRELOAD: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: '3.12'
+      - name: Install Qt for the UI smoke test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxkbcommon0
+          python -m pip install --upgrade pip
+          python -m pip install PySide6-Essentials==6.12.0
       - name: Check syntax of desktop modules
         run: python -m py_compile builder.py editor.py studio.py qt_widgets.py translator_core.py editor_core.py library_store.py r2_store.py moxhi_scanner.py moxhi_numpy.py gpu_name_scanner.py han_viet.py
       - name: Run tests

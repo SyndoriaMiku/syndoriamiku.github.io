@@ -25,6 +25,7 @@ import hmac
 import json
 import os
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -586,22 +587,46 @@ def _sync_once(root):
                 _notify(f'R2: đã {result.summary()} — web cập nhật sau ~1 phút.', True)
 
 
-if __name__ == '__main__':
-    # python r2_store.py            -> đồng bộ ngay (thư mục chứa file này)
-    # python r2_store.py --restore  -> tải toàn bộ truyện từ R2 về (không ghi đè file đã có)
-    import sys
-    sys.stdout.reconfigure(encoding='utf-8')
+def _say(message):
+    """print an toàn: console cp1252 không được làm hỏng CLI."""
+    try:
+        print(message)
+    except Exception:
+        pass
+
+
+def main(argv=None):
+    """CLI: sync (mặc định), --check (thử khoá), --restore (tải về). Trả mã thoát."""
+    argv = list(sys.argv[1:] if argv is None else argv)
     here = os.path.dirname(os.path.abspath(__file__))
-    if '--restore' in sys.argv:
-        count, errs = restore(here, progress=print, overwrite='--overwrite' in sys.argv)
-        print('Đã ghi', count, 'file', f'· {len(errs)} lỗi' if errs else '')
-        for err in errs[:10]:
-            print('  ', err)
-    else:
+    if '--check' in argv:
         creds = load_credentials()
         if not creds:
-            sys.exit(f'Chưa cấu hình R2 ({config_path()}).')
-        res = sync(here, R2Client(creds), print, allow_mass_delete='--allow-delete' in sys.argv)
-        print('R2:', res.summary())
-        for err in res.errors[:10]:
-            print('  ', err)
+            _say(f'Chưa cấu hình R2 ({config_path()}).')
+            return 1
+        R2Client(creds).check()
+        _say('R2: khoá API OK (đã ghi và xoá file thử).')
+        return 0
+    if '--restore' in argv:
+        count, errs = restore(here, progress=_say, overwrite='--overwrite' in argv)
+        _say(f'Đã ghi {count} file' + (f' · {len(errs)} lỗi' if errs else ''))
+        for err in errs[:10]:
+            _say('  ' + str(err))
+        return 1 if errs else 0
+    creds = load_credentials()
+    if not creds:
+        _say(f'Chưa cấu hình R2 ({config_path()}).')
+        return 1
+    res = sync(here, R2Client(creds), _say, allow_mass_delete='--allow-delete' in argv)
+    _say('R2: ' + res.summary())
+    for err in res.errors[:10]:
+        _say('  ' + str(err))
+    return 1 if res.errors else 0
+
+
+if __name__ == '__main__':
+    # python r2_store.py            -> đồng bộ ngay (thư mục chứa file này)
+    # python r2_store.py --check    -> thử khoá API (ghi + xoá một file nhỏ)
+    # python r2_store.py --restore  -> tải toàn bộ truyện từ R2 về (không ghi đè file đã có)
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.exit(main())

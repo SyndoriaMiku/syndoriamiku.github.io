@@ -331,5 +331,51 @@ class WriteCatalogHookTest(unittest.TestCase):
             self.assertEqual(calls, [base])
 
 
+class ClientCheckTest(unittest.TestCase):
+    """R2Client.check writes and deletes a probe object (manual key check)."""
+
+    def test_check_puts_then_deletes_the_probe(self):
+        client = r2_store.R2Client({'account_id': 'a', 'access_key_id': 'k',
+                                    'secret_access_key': 's', 'bucket': 'b'})
+        calls = []
+        client.put = lambda key, body, ctype: calls.append(('PUT', key))
+        client.delete = lambda key: calls.append(('DELETE', key))
+        client.check()
+        self.assertEqual(calls, [('PUT', '_stv_check.txt'), ('DELETE', '_stv_check.txt')])
+
+
+class CheckCommandTest(unittest.TestCase):
+    """`python r2_store.py --check` verifies the configured key."""
+
+    def test_check_flag_runs_the_probe_and_reports_success(self):
+        calls = []
+
+        class FakeClient:
+            def __init__(self, creds):
+                self.creds = creds
+
+            def check(self):
+                calls.append('check')
+
+        saved_creds, saved_client = r2_store.load_credentials, r2_store.R2Client
+        r2_store.load_credentials = lambda: {'account_id': 'a', 'access_key_id': 'k',
+                                             'secret_access_key': 's', 'bucket': 'b'}
+        r2_store.R2Client = FakeClient
+        try:
+            code = r2_store.main(['--check'])
+        finally:
+            r2_store.load_credentials, r2_store.R2Client = saved_creds, saved_client
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, ['check'])
+
+    def test_check_without_credentials_fails_cleanly(self):
+        saved = r2_store.load_credentials
+        r2_store.load_credentials = lambda: None
+        try:
+            self.assertEqual(r2_store.main(['--check']), 1)
+        finally:
+            r2_store.load_credentials = saved
+
+
 if __name__ == '__main__':
     unittest.main()
